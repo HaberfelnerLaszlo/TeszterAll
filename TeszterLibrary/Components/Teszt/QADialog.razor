@@ -48,7 +48,7 @@
                     <Test_comp Answers="questionView.Answers" Texts="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
                     break;
                 case QuestionType.Komp:
-                    <Test_komp Answers="questionView.Answers" questionText="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
+                    <Test_komp Answers="questionView.Answers" Texts="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
                     break;
                 default:
                     <p>Nem tudom mi történt!  @Content.QType.ToString()</p>
