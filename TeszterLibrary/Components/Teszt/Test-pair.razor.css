@@ -1,0 +1,220 @@
+/* Párosító. Soronként egy rács: [hely] [fix elem] ([eredmény]). Egy rács-sorban a cellák egyforma magasak
+   (align-items: stretch), így a bal oldali hely mindig a jobb oldali párja magasságát veszi fel, hosszú szövegnél is.
+   A FluentDropZone saját elemeire a hatókörös CSS nem jut el, ezért a szabályok ::deep-pel a gyökérelem alatt vannak.
+   Csak Fluent-tokenek: világos és sötét módban is helyes. */
+
+.pair {
+    width: 100%;
+}
+
+    /* Egységes méretezés: a min-height a belső margóval együtt értendő (gombnál és div-nél is ugyanúgy). */
+    .pair ::deep *,
+    .pair ::deep *::before,
+    .pair ::deep *::after {
+        box-sizing: border-box;
+    }
+
+.pair ::deep .pair-grid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacingVerticalS);
+}
+
+.pair ::deep .pair-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+    gap: var(--spacingHorizontalM);
+}
+
+.pair ::deep .pair-grid--checked .pair-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;
+}
+
+/* A cella (húzási zóna) kitölti a sor magasságát, a tartalma is. */
+.pair ::deep .pair-cell {
+    display: flex;
+    min-width: 0;
+}
+
+    .pair ::deep .pair-cell > * {
+        flex: 1 1 auto;
+    }
+
+/* Üres hely: szaggatott keret, halvány felirat. */
+.pair ::deep .pair-slot {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 52px;
+    padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+    border: var(--strokeWidthThick) dashed var(--colorNeutralStroke1);
+    border-radius: var(--borderRadiusLarge);
+    background: var(--colorNeutralBackground2);
+    color: var(--colorNeutralForeground3);
+    font: inherit;
+    font-size: var(--fontSizeBase300);
+    text-align: left;
+    cursor: pointer;
+}
+
+.pair ::deep .pair-slot--ready {
+    border-color: var(--colorBrandStroke1);
+    color: var(--colorBrandForeground1);
+    background: var(--colorBrandBackground2);
+}
+
+.pair ::deep .pair-slot--empty {
+    cursor: default;
+}
+
+/* Mozgatható elem (készletben és elhelyezve): a sorrend-feladat kártyáinak mintájára. */
+.pair ::deep .pair-card {
+    display: flex;
+    align-items: center;
+    gap: var(--spacingHorizontalS);
+    min-height: 52px;
+    padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+    border: var(--strokeWidthThick) solid var(--colorNeutralStroke1);
+    border-radius: var(--borderRadiusLarge);
+    background: var(--colorNeutralBackground1);
+    color: var(--colorNeutralForeground1);
+    font: inherit;
+    font-size: var(--fontSizeBase400);
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: grab;
+}
+
+    .pair ::deep .pair-card:hover {
+        border-color: var(--colorBrandStroke1);
+    }
+
+.pair ::deep .pair-card--placed {
+    padding: 0;
+    border-color: var(--colorBrandStroke1);
+}
+
+.pair ::deep .pair-card--readonly {
+    padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+    border-color: var(--colorNeutralStroke1);
+    cursor: default;
+}
+
+.pair ::deep .pair-card--selected {
+    border-color: var(--colorBrandStroke1);
+    background: var(--colorBrandBackground2);
+    box-shadow: 0 0 0 var(--strokeWidthThin) var(--colorBrandStroke1);
+}
+
+.pair ::deep .pair-card__main {
+    flex: 1 1 auto;
+    align-self: stretch;
+    min-width: 0;
+    padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: grab;
+}
+
+.pair ::deep .pair-card__remove {
+    flex: 0 0 auto;
+    align-self: stretch;
+    width: 40px;
+    border: none;
+    border-left: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+    border-radius: 0 var(--borderRadiusLarge) var(--borderRadiusLarge) 0;
+    background: transparent;
+    color: var(--colorNeutralForeground3);
+    font-size: var(--fontSizeBase500);
+    line-height: 1;
+    cursor: pointer;
+}
+
+    .pair ::deep .pair-card__remove:hover {
+        color: var(--colorNeutralForeground1);
+        background: var(--colorNeutralBackground1Hover);
+    }
+
+/* Fix elem (jobb oldal): keret nélküli, semleges hátterű címke – szándékosan más, mint a bal oldali kártya. */
+.pair ::deep .pair-fixed {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 52px;
+    padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+    border-radius: var(--borderRadiusLarge);
+    background: var(--colorNeutralBackground3);
+    color: var(--colorNeutralForeground1);
+    font-size: var(--fontSizeBase400);
+    font-weight: var(--fontWeightSemibold);
+    overflow-wrap: anywhere;
+}
+
+.pair ::deep .pair-result {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Készlet a rács alatt. */
+.pair ::deep .pair-pool-zone {
+    margin-top: var(--spacingVerticalL);
+}
+
+.pair ::deep .pair-pool {
+    padding: var(--spacingVerticalM) var(--spacingHorizontalM);
+    border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+    border-radius: var(--borderRadiusLarge);
+    background: var(--colorNeutralBackground2);
+}
+
+.pair ::deep .pair-pool--ready {
+    border-color: var(--colorBrandStroke1);
+    border-style: dashed;
+}
+
+.pair ::deep .pair-pool__title {
+    display: block;
+    margin-bottom: var(--spacingVerticalS);
+    color: var(--colorNeutralForeground3);
+    font-size: var(--fontSizeBase200);
+    font-weight: var(--fontWeightSemibold);
+}
+
+.pair ::deep .pair-pool__items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacingHorizontalS);
+}
+
+.pair ::deep .pair-pool__empty {
+    color: var(--colorNeutralForeground3);
+    font-size: var(--fontSizeBase300);
+}
+
+/* Billentyűzet: jól látható fókusz. */
+.pair ::deep button:focus-visible {
+    outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+    outline-offset: 2px;
+}
+
+/* Keskeny kijelző: két oszlop marad (a párok egymás mellett), kisebb belső margóval. */
+@media (max-width: 600px) {
+    .pair ::deep .pair-row {
+        gap: var(--spacingHorizontalS);
+    }
+
+    .pair ::deep .pair-slot,
+    .pair ::deep .pair-card,
+    .pair ::deep .pair-card__main,
+    .pair ::deep .pair-card--readonly,
+    .pair ::deep .pair-fixed {
+        padding: var(--spacingVerticalS) var(--spacingHorizontalS);
+        font-size: var(--fontSizeBase300);
+    }
+}
