@@ -20,6 +20,7 @@ else{
     </FluentAccordion>
     <TestQuestions UserId=@(UserId.ToGuidOrNull() ?? Guid.Empty) questions="Questions" Delete="DeleteQuestion" Update="Update" AddTest="AddTestQ"></TestQuestions>
     <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size20.Add())" OnClick="@(()=>NewQuestion())">Új kérdés</FluentButton>
+    <FluentButton Appearance="ButtonAppearance.Outline" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size20.Add())" OnClick="@(()=>NewQuestion(QuestionType.Komp))">Új komplex feladat</FluentButton>
 	<UploadQuestion UserId="@UserId"/>
     </div>
 }
@@ -28,7 +29,8 @@ else{
 	{
 		if (TempQuestion.QType == QuestionType.Komp)
 		{
-			<TeszterLibrary.Components.Feladat.NewAssignment_2 newQuestion="TempQuestion" Save="Save" Cancel="() => newOrEdit = true"  IsEditMode="true"/>
+			@* A komplex szerkesztő maga ment (a részfeladatoknak és segítőknek azonnal azonosító kell), bezáráskor frissül a lista. *@
+			<TeszterLibrary.Components.Feladat.NewAssignment_2 newQuestion="TempQuestion" CreatedBy="@(UserId.ToGuidOrNull() ?? Guid.Empty)" Cancel="CloseKomp" IsEditMode="@(!isNew)"/>
 		}
 		else
 		{
@@ -86,12 +88,17 @@ else{
 		await Delete.InvokeAsync(TempQuestion);
 		showDelete = false;
 	}
-	private void NewQuestion()
+	private void NewQuestion(QuestionType type = QuestionType.All)
 	{
 		isNew = true;
 		newOrEdit = false;
 
-		TempQuestion = new();
+		TempQuestion = new() { QType = type };
+	}
+	private async Task CloseKomp()
+	{
+		newOrEdit = true;
+		await RefreshQuestions();
 	}
 	private void Update(Question question)
 	{

@@ -48,12 +48,15 @@
                     <Test_comp Answers="questionView.Answers" Texts="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
                     break;
                 case QuestionType.Komp:
-                    <Test_komp Answers="questionView.Answers" Texts="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
+                    <Test_komp Answers="questionView.Answers" Texts="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check"
+                               Hints="previewHints" RequestHint="@HintPanel.FromList(Content.Helpers ?? new(), previewHints)" />
                     break;
                 default:
                     <p>Nem tudom mi történt!  @Content.QType.ToString()</p>
                     break;
             }
+            @* Előnézet: a segítségek úgy jelennek meg, ahogy a tanuló gyakorló tesztben kérheti (egyenként). *@
+            <HintPanel Source="previewHints" Total="@(Content.Helpers?.Count(h => h.AnswerId is null) ?? 0)" RequestNext="@HintPanel.FromList(Content.Helpers ?? new(), previewHints)" />
         </EditForm>
     </ChildContent>
     <ActionTemplate>
@@ -72,6 +75,7 @@
     public EventCallback<Question> Delete { get; set; }
 
     private List<AnswerView> answers = new List<AnswerView>();
+    private readonly List<HelperView> previewHints = new();
     private bool IsChecking = false;//,IsWrong = true, IsRight = true;
     QuestionView questionView = new() { Answers=new(), QuestionText=string.Empty};
 
@@ -111,7 +115,7 @@
         {
             foreach (var item in Content.Answers)
             {
-                questionView.Answers!.Add(new() { AnswerId = item.Id, Result = false, Sequence = item.Sequence, Sign = false, Score = item.Score, Text = item.Text });
+                questionView.Answers!.Add(new() { AnswerId = item.Id, Result = false, Sequence = item.Sequence, Sign = false, Score = item.Score, Text = item.Text, HelperCount = Content.Helpers?.Count(h => h.AnswerId == item.Id) ?? 0 });
             }
         }
         //else
@@ -201,13 +205,8 @@
                 break;
             case QuestionType.Komp:
                 {
-                    foreach (var item in answers)
-                    {
-                        if (item.AnswerText.Equals(Content.Answers?.FirstOrDefault(a => a.Id == item.AnswerId)?.RightAnswer))
-                        {
-                            item.Result = true;
-                        }
-                    }
+                    // Ugyanaz a szabály, mint a szerveren (KompScoring).
+                    KompCheck.Evaluate(answers, Content.Answers);
                 }
                 break;
             default:

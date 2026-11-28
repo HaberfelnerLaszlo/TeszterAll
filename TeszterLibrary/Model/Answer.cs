@@ -31,6 +31,5 @@ namespace TeszterLibrary.Model
 		public int Sequence { get; set; }
         [Range(0, 100, ErrorMessage = "Csak 0 és 100 közötti érték adható!")]
         public int Score { get; set; } = 1;
-        public List<AnswerHelper>? AnswerHelpers { get; set; }
     }
 }

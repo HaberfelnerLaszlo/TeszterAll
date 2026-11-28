@@ -48,12 +48,15 @@
                 <Test_comp Answers="questionView.Answers" Texts="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
                 break;
             case QuestionType.Komp:
-                <Test_komp Answers="questionView.Answers" Texts="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
+                <Test_komp Answers="questionView.Answers" Texts="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check"
+                           Hints="previewHints" RequestHint="@HintPanel.FromList(question.Question.Helpers ?? new(), previewHints)" />
                 break;
             default:
                 <p>Nem tudom mi történt! @questionView.QuestionType.ToString()</p>
                 break;
         }
+        @* Előnézet: a segítségek úgy jelennek meg, ahogy a tanuló gyakorló tesztben kérheti (egyenként). *@
+        <HintPanel Source="previewHints" Total="@(question.Question.Helpers?.Count(h => h.AnswerId is null) ?? 0)" RequestNext="@HintPanel.FromList(question.Question.Helpers ?? new(), previewHints)" />
     </FluentCard>
 </div>
     @code {
@@ -66,6 +69,7 @@
         [Parameter]
         public EventCallback<TestQuestion> Delete { get; set; }
         private List<AnswerView> answers = new List<AnswerView>();
+        private readonly List<HelperView> previewHints = new();
         private bool IsChecking = false;
         QuestionView questionView = new() { Answers = new(), QuestionText = string.Empty };
 
@@ -103,14 +107,14 @@
             {
                 foreach (var item in question.Question.Answers)
                 {
-                    questionView.Answers!.Add(new() { AnswerId = item.Id, Result = false, Sequence = item.Sequence, Sign = false, Text = item.Text });
+                    questionView.Answers!.Add(new() { AnswerId = item.Id, Result = false, Sequence = item.Sequence, Sign = false, Score = item.Score, Text = item.Text, HelperCount = question.Question.Helpers?.Count(h => h.AnswerId == item.Id) ?? 0 });
                 }
             }
             //else
             //{
             //    foreach (var item in question.Answers)
             //    {
-            //        questionView.Answers!.Add(new() { AnswerId = item.Id, Result = false, Sequence = item.Sequence, Sign = false, Text = item.Text });
+            //        questionView.Answers!.Add(new() { AnswerId = item.Id, Result = false, Sequence = item.Sequence, Sign = false, Score = item.Score, Text = item.Text });
             //    }
             //}
             return base.OnInitializedAsync();
@@ -186,6 +190,10 @@
                             }
                         }
                     }
+                    break;
+                case QuestionType.Komp:
+                    // Ugyanaz a szabály, mint a szerveren (KompScoring).
+                    KompCheck.Evaluate(answers, question.Question.Answers);
                     break;
                 default:
                     break;

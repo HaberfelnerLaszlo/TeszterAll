@@ -58,11 +58,17 @@
                             <Test_comp Answers="actualq.Answers" Texts="@actualq.QuestionText" IsCheck="IsCheck" IsChecked="IsChecked" CallCheck="Check" Next="Next" />
                             break;
                         case QuestionType.Komp:
-                            <Test_komp Answers="actualq.Answers" Texts="@actualq.QuestionText" IsCheck="IsCheck" IsChecked="IsChecked" CallCheck="Check" Next="Next" />
+                            <Test_komp Answers="actualq.Answers" Texts="@actualq.QuestionText" IsCheck="IsCheck" IsChecked="IsChecked" CallCheck="Check" Next="Next"
+                                       Hints="@(actualq.HintsAllowed ? actualq.OpenedHelpers : null)" RequestHint="RequestHint" />
                             break;
                         default:
                             <FluentMessageBar Intent="MessageBarIntent.Error">Ismeretlen kérdéstípus: @actualq.QuestionType</FluentMessageBar>
                             break;
+                    }
+                    @* Kérdés szintű segítség (csak gyakorló tesztben); kérdésenként új panel. *@
+                    @if (actualq.HintsAllowed && actualq.HelperCount > 0)
+                    {
+                        <HintPanel @key="actualq.TestQuestionId" Source="actualq.OpenedHelpers" Total="actualq.HelperCount" RequestNext="RequestHint" />
                     }
                 </EditForm>
             </FluentCard>
@@ -196,6 +202,10 @@ else
                 _logger.LogWarning(errorMessage);
                 return;
             }
+            // A segítségek állapota nem jár körbe az ellenőrzésen.
+            resp.HintsAllowed = actualq.HintsAllowed;
+            resp.HelperCount = actualq.HelperCount;
+            resp.OpenedHelpers = actualq.OpenedHelpers;
             actualq = resp;
             IsChecked = true;
         }
@@ -203,6 +213,14 @@ else
         {
             _busy = false;
         }
+    }
+
+    async Task<HelperView?> RequestHint(int? answerId)
+    {
+        if (actualq is null) return null;
+        var hint = await tuService.RequestHint(Id, actualq.TestQuestionId, answerId);
+        if (hint is null) _logger.LogInformation("Nem érkezett segítség: {Error}", tuService.ErrorMessage);
+        return hint;
     }
 
     async Task Next(List<AnswerView> answers)

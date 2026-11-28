@@ -1,0 +1,82 @@
+@* Segítség panel: a tanuló egyenként, sorrendben kéri a segítségeket; egyszerre egy látszik, a már megnyitottak
+   között lapozni lehet. Élő módban a RequestNext a szervertől kéri (és az rögzíti), előnézetben a teljes listából. *@
+@if (Total > 0)
+{
+    <div class="hint-panel" role="region" aria-label="@Title">
+        @if (Opened.Count == 0)
+        {
+            <FluentButton Appearance="ButtonAppearance.Outline" Loading="@busy" Disabled="@busy"
+                          IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Lightbulb())"
+                          OnClick="NextAsync">@($"{Title} kérése ({Total} db)")</FluentButton>
+        }
+        else
+        {
+            var current = Opened[Math.Clamp(index, 0, Opened.Count - 1)];
+            <div class="hint-panel__card">
+                <div class="hint-panel__head">
+                    <FluentText Weight="TextWeight.Semibold">@($"{current.Sequence}. {Title.ToLower()} ({Opened.Count} / {Total})")</FluentText>
+                    <span class="hint-panel__nav">
+                        <FluentButton Appearance="ButtonAppearance.Subtle" Title="Előző segítség" aria-label="Előző segítség" Disabled="@(index <= 0)" OnClick="@(() => index--)"
+                                      IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.ChevronLeft())" />
+                        <FluentButton Appearance="ButtonAppearance.Subtle" Title="Következő megnyitott segítség" aria-label="Következő megnyitott segítség" Disabled="@(index >= Opened.Count - 1)" OnClick="@(() => index++)"
+                                      IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.ChevronRight())" />
+                    </span>
+                </div>
+                <div class="hint-panel__text">@SafeHtml.Markup(current.Text)</div>
+            </div>
+            @if (Opened.Count < Total && !exhausted)
+            {
+                <FluentButton Appearance="ButtonAppearance.Outline" Loading="@busy" Disabled="@busy" OnClick="NextAsync">Következő segítség</FluentButton>
+            }
+        }
+    </div>
+}
+
+@code {
+    /// <summary>A megnyitott segítségek közös listája (több panel is szűrhet belőle részfeladatonként); a panel ehhez ad.</summary>
+    [Parameter, EditorRequired] public List<HelperView> Source { get; set; } = new();
+    /// <summary>Melyik csoport: üres = kérdés szintű, különben a részfeladat azonosítója.</summary>
+    [Parameter] public int? AnswerId { get; set; }
+    /// <summary>A csoport összes segítségének száma.</summary>
+    [Parameter] public int Total { get; set; }
+    /// <summary>A következő segítség lekérése a csoportból (null: nincs több / nem kérhető).</summary>
+    [Parameter, EditorRequired] public Func<int?, Task<HelperView?>> RequestNext { get; set; } = _ => Task.FromResult<HelperView?>(null);
+    [Parameter] public string Title { get; set; } = "Segítség";
+
+    int index;
+    bool busy, exhausted;
+
+    List<HelperView> Opened => Source.Where(h => h.AnswerId == AnswerId).OrderBy(h => h.Sequence).ToList();
+
+    protected override void OnParametersSet()
+    {
+        // Újra megnyitott kérdésnél az utolsó megnyitott segítség látszik.
+        index = Math.Max(0, Opened.Count - 1);
+    }
+
+    async Task NextAsync()
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            var next = await RequestNext(AnswerId);
+            if (next is null)
+            {
+                exhausted = true;
+                return;
+            }
+            if (!Source.Any(h => h.Id == next.Id)) Source.Add(next);
+            index = Opened.FindIndex(h => h.Id == next.Id);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    /// <summary>Előnézethez: a teljes listából a csoport következő, még meg nem nyitott eleme.</summary>
+    public static Func<int?, Task<HelperView?>> FromList(IEnumerable<AnswerHelper> all, List<HelperView> source)
+        => answerId => Task.FromResult(all.Where(h => h.AnswerId == answerId && !source.Any(s => s.Id == h.Id))
+            .OrderBy(h => h.Sequence).Select(HelperView.From).FirstOrDefault());
+}

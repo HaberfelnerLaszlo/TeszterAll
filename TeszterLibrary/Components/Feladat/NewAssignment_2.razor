@@ -4,368 +4,206 @@
 @inject IToastService toastService
 @inject IDialogService DialogService
 @using Icons = Microsoft.FluentUI.AspNetCore.Components.Icons
-<FluentGrid >
-@*általános rész*@
-    <FluentGridItem>
+@* Komplex feladat szerkesztője: közös feladatszöveg + részfeladatok (helyes válasz, pont) + segítők (kérdés szinten és
+   részfeladatonként). Maga ment: a szerver a mentett kérdést adja vissza a valódi azonosítókkal, és abból épül újra
+   az állapot (régen a segítők a kliensen 0 azonosítóval maradtak, és minden mentésnél újra bekerültek). *@
+<FluentGrid>
+    @*általános rész*@
+    <FluentGridItem Xs="12">
         <DefaultDataAssignment NewQuestion="@newQuestion" />
-        <FluentButton Appearance="ButtonAppearance.Primary" Color="@Color.Error.ToString()" @onclick="async () => await SaveQuestion()">Kérdés mentése</FluentButton>
-        <span> Aktív tab: @activeTabId </span>
+        <FluentStack Orientation="Orientation.Horizontal" HorizontalGap="8">
+            <FluentButton Appearance="ButtonAppearance.Primary" Loading="@saving" Disabled="@saving" OnClick="SaveQuestion">Kérdés mentése</FluentButton>
+            <FluentButton Appearance="ButtonAppearance.Outline" OnClick="@(() => Cancel.InvokeAsync())">Bezárás</FluentButton>
+        </FluentStack>
+        <FluentText Size="TextSize.Size200" Class="hint">A részfeladatok és segítők változásai mentéskor kerülnek az adatbázisba.</FluentText>
     </FluentGridItem>
     @*feladat rész*@
     <FluentGridItem Xs="12" Sm="6">
-        <FluentButton OnClick="() => OpenTextEditor(newQuestion.Text)"> @(_ = String.IsNullOrEmpty(newQuestion.Text) ? "Szöveg felvétele" : "Szöveg szerkesztése") </FluentButton>
+        <FluentButton OnClick="OpenTextEditor">@(String.IsNullOrEmpty(newQuestion.Text) ? "Szöveg felvétele" : "Szöveg szerkesztése")</FluentButton>
         @if (String.IsNullOrWhiteSpace(newQuestion.Text))
         {
-            <div style="padding: 10px; margin: 10px;"> Addjon meg kérdést/feladatot! </div>
+            <div class="komp-panel">Adjon meg kérdést/feladatot!</div>
         }
         else
         {
-            <div style="padding: 10px; border: 1px solid #ccc;margin: 10px;">
-                @SafeHtml.Markup(newQuestion.Text)
-            </div>
+            <div class="komp-panel">@SafeHtml.Markup(newQuestion.Text)</div>
         }
-        <FluentSpacer />
-        <FluentNumberInput Label="Időtartam (mp)" TValue="int" @bind-Value="newQuestion.Time" Min="0" Step="5" Style="width:100px"/>
+        <FluentNumberInput Label="Időtartam (mp)" TValue="int" @bind-Value="newQuestion.Time" Min="0" Step="5" Style="width:100px" />
+        <HelperListEditor Helpers="helpers" Title="Segítségek a teljes feladathoz" />
     </FluentGridItem>
-    @*válasz rész*@
-    @if(IsSavedQuestion)
-    {
+    @*részfeladat rész*@
     <FluentGridItem Xs="12" Sm="6">
-        <FluentButton Appearance="ButtonAppearance.Primary" @onclick="async () => await AddAnswer()">Új válasz hozzáadása</FluentButton>
-            @if (newAnswers.Count > 0)
-            {
-                <FluentTabs @ref="tabRef" ActiveTabId="@activeTabId" ActiveTabIdChanged="@(id => activeTabId = id ?? string.Empty)">
-                @foreach (var answer in newAnswers) 
+        <FluentButton Appearance="ButtonAppearance.Primary" OnClick="AddAnswer">Új részfeladat</FluentButton>
+        @if (newAnswers.Count > 0)
+        {
+            <FluentTabs ActiveTabId="@activeTabId" ActiveTabIdChanged="@(id => activeTabId = id ?? string.Empty)">
+                @foreach (var answer in newAnswers)
                 {
-                    var seq = answer.Sequence;
-                    <FluentTab @key="@seq" Header="@($"{seq}. feladat")" Id="@($"tab-{seq}")" Data="@answer">
-                        <FluentButton Appearance="ButtonAppearance.Subtle" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Dismiss())" Disabled="@(newAnswers.Count <= 1)" OnClick="@(() => ClosedTab(answer))">Feladat bezárása</FluentButton>
-                        <FluentButton OnClick="() => OnOpen(answer)"> @(_=String.IsNullOrEmpty(answer.Text) ? "Kérdés felvétele" : "Kérdés szerkesztése") </FluentButton>
-                        <New_Komp_Answer @key="@seq" NewAnswer="answer"/> 
-                        @if (answer.Id > 0)
-                        {
-                            <FluentButton OnClick="() => OpenNewHelper(answer.Id)">Új segítség hozzáadása</FluentButton>
-                        }
-                        else
-                        {
-
-                            <FluentText Block="true">Mentse el a választ, hogy segítséget adhasson hozzá!</FluentText>
-                        }
-                        @if(answerHelpers.Count > 0 && answerHelpers.Where(h => h.AnswerId==answer.Id).Any())
-                        {
-                            <FluentText Block="true">@answer.Id Válasz segítők: </FluentText>
-                            @foreach(var item in answerHelpers.Where(h => h.AnswerId==answer.Id))
-                            {
-                                <FluentCard Appearance="CardAppearance.Subtle" Style="width:80%; margin:5px 0">
-                                        <FluentStack HorizontalAlignment="HorizontalAlignment.SpaceBetween" Orientation="Orientation.Horizontal">
-                                        <FluentText Block="true">@item.Sequence. @item.Id </FluentText>
-                                        <div>@SafeHtml.Markup(item.Text.Substring(0, Math.Min(item.Text.Length, 40)))</div>
-                                        <FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(async () => 
-                                        {
-                                            var result = await DialogService.ShowDialogAsync<TextEditorDialog>(options =>
-                                            {
-                                                options.Header.Title = $"{item.Id}. segítség szerkesztése";
-                                                options.Header.CloseAction.Visible = true;
-                                                options.Parameters.Add("Content", item.Text);
-                                            });
-                                            if (!result.Cancelled && result.Value != null)
-                                            {
-                                                item.Text = (string)result.Value;
-                                                toastService.ShowSuccess("Segítség sikeresen frissítve.");
-                                            }
-                                        })">Szerkesztés</FluentButton>
-                        <FluentButton IconStart="@(new Icons.Regular.Size16.Delete())" Appearance="ButtonAppearance.Default" OnClick="@(async () =>
-                                        {
-                                            if (answerHelpers.Contains(item))
-                                            {
-                                                answerHelpers.Remove(item);
-                                                if(item.Id > 0){ await qServices.DeleteAnswerHelper(item.Id); }
-                                                toastService.ShowSuccess("Segítség sikeresen törölve.");
-                                                await InvokeAsync(StateHasChanged);
-                                            }
-                                        })">Törlés</FluentButton>
-                                        </FluentStack>
-                                </FluentCard>
-                            }
-                        }
-                    </FluentTab> 
+                    var a = answer;
+                    var seq = a.Sequence;
+                    <FluentTab @key="a" Header="@($"{seq}. feladat")" Id="@($"tab-{seq}")">
+                        <FluentStack Orientation="Orientation.Horizontal" HorizontalGap="8">
+                            <FluentButton OnClick="() => OnOpen(a)">@(String.IsNullOrEmpty(a.Text) ? "Részfeladat felvétele" : "Részfeladat szerkesztése")</FluentButton>
+                            <FluentButton Appearance="ButtonAppearance.Subtle" IconStart="@(new Icons.Regular.Size16.Dismiss())" Disabled="@(newAnswers.Count <= 1)" OnClick="@(() => ClosedTab(a))">Részfeladat törlése</FluentButton>
+                        </FluentStack>
+                        <New_Komp_Answer NewAnswer="a" />
+                        <HelperListEditor Helpers="helpers" AnswerId="a.Id" Title="@($"Segítségek a(z) {seq}. részfeladathoz")" />
+                    </FluentTab>
                 }
-                </FluentTabs>
-            }
-        </FluentGridItem>
-    }
-    else{
-    <FluentGridItem>
-        <FluentText Block="true">Válaszok szerkesztéséhez menteni kell a kérdést!</FluentText>
+            </FluentTabs>
+        }
     </FluentGridItem>
-    }
 </FluentGrid>
-    @code {
+@code {
     [Parameter] public Question newQuestion { get; set; } = new Question();
     [Parameter] public bool IsEditMode { get; set; } = false;
-    [Parameter] public EventCallback<Question> Save { get; set; }
+    /// <summary>A készítő (bejelentkezett tanár) azonosítója új kérdésnél.</summary>
+    [Parameter] public Guid CreatedBy { get; set; }
     [Parameter] public EventCallback Cancel { get; set; }
 
-    Answer newAnswer = new Answer();
-    AnswerHelper answerHelper = new AnswerHelper();
-    int AnswerCount = 0, AnswerHelperCount = 0;
-    bool IsSavedQuestion = false;
+    bool IsSavedQuestion, saving;
     string activeTabId = "tab-1";
-    FluentTabs? tabRef;
-    List<Answer> newAnswers = new List<Answer>();
-    List<AnswerHelper> answerHelpers = new List<AnswerHelper>();
+    List<Answer> newAnswers = new();
+    List<AnswerHelper> helpers = new();
+    Question? loadedFrom;
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnParametersSet()
     {
-        //newAnswers.Clear();
+        // A szülő újrarenderelése is meghívja: csak más kérdésnél töltünk újra, különben elveszne a szerkesztés.
+        if (ReferenceEquals(newQuestion, loadedFrom)) return;
         if (newQuestion.Id == Guid.Empty)
         {
             newQuestion.Id = Guid.NewGuid();
-            newQuestion.Title = "Felvételi";
-            newQuestion.Subtitle = "Geometria";
-            newQuestion.Subject = "Matematika";
-            newQuestion.MinGrade = 5;
-            newQuestion.MaxGrade = 12;
             newQuestion.QType = QuestionType.Komp;
-            //InitializeNewAnswers();
+            if (string.IsNullOrEmpty(newQuestion.Subject)) newQuestion.Subject = "Matematika";
+            newQuestion.MinGrade = newQuestion.MinGrade == 0 ? 5 : newQuestion.MinGrade;
+            newQuestion.MaxGrade = newQuestion.MaxGrade == 0 ? 12 : newQuestion.MaxGrade;
         }
-        await base.OnInitializedAsync();
+        Load(newQuestion, IsEditMode);
     }
-    void InitializeNewAnswers()
+
+    void Load(Question q, bool saved)
     {
-        newAnswers.Clear();
-        if (newQuestion.Answers is not null && newQuestion.Answers.Count > 0)
-        {
-            foreach (var ans in newQuestion.Answers)
-            {
-                newAnswers.Add(new Answer
-                {
-                    Id = ans.Id,
-                    QuestionId = ans.QuestionId,
-                    Sequence = ans.Sequence,
-                    Text = ans.Text,
-                    RightAnswer = ans.RightAnswer,
-                    Score = ans.Score
-                });
-            }
-        }
-        else
-        {
-            for (int i = 1; i < 5; i++)
-            {
-                newAnswers.Add(new Answer
-                {
-                    Id = i,
-                    QuestionId = Guid.Empty,
-                    Sequence = i,
-                    Text = "k"+i,
-                    RightAnswer = i.ToString(),
-                    Score = 1
-                });
-            }
-        }
+        loadedFrom = q;
+        q.Answers ??= new();
+        q.Helpers ??= new();
+        newAnswers = q.Answers.OrderBy(a => a.Sequence).ToList();
+        helpers = q.Helpers.ToList();
+        IsSavedQuestion = saved || newAnswers.Any(a => a.Id > 0);
+        if (newAnswers.Count == 0) AddAnswer();
+        activeTabId = $"tab-{newAnswers[0].Sequence}";
     }
-    protected override void OnParametersSet()
-    {
-        newAnswers.Clear();
-        answerHelpers.Clear();
-        if(newQuestion.Id != Guid.Empty)
-        {
-            if(newQuestion.Answers is null)
-            {
-                newQuestion.Answers = new List<Answer>();
-            }
-            IsSavedQuestion = IsEditMode;
-            if(newQuestion.Answers.Count > 0)
-            {
-                toastService.ShowInfo("Létező kérdés szerkesztése.");
-                IsSavedQuestion = true;
-                foreach (var item in newQuestion.Answers)
-                {
-                    if (item.AnswerHelpers is not null && item.AnswerHelpers.Count > 0)
-                    {
-                        foreach (var h in item.AnswerHelpers)
-                        {
-                            // Válasz segítők hozzáadása
-                            answerHelpers.Add(h);
-                        }
-                    }
-                    newAnswers.Add(item);
-                }
-            }
-            AnswerCount = newAnswers.Count;
-        }
-        else
-        {
-            toastService.ShowInfo("Új kérdés létrehozása.");
-        }
-    }
+
     private async Task SaveQuestion()
-    {//Mentés logika
-        var summaScore = 0;
-        if(string.IsNullOrWhiteSpace(newQuestion.Text))
-        {
-            toastService.ShowWarning("A kérdés szövege nem lehet üres.");
-            return;
-        }
-        if(string.IsNullOrWhiteSpace(newQuestion.Title))
-        {
-            toastService.ShowWarning("A kérdés címe nem lehet üres.");
-            return;
-        }
-        if (newAnswers.Count == 0 && IsSavedQuestion)
-        {
-            toastService.ShowWarning("Legalább egy választ hozzá kell adni a kérdéshez.");
-            await AddAnswer();
-            return;
-        }
-        else if (answerHelpers.Count != 0)
-        {
-            foreach (var ans in newAnswers)
-            {
-                var list = answerHelpers.Where(h => h.AnswerId == ans.Id).ToList();
-                if (list is not null && list.Any())
-                {
-                    ans.AnswerHelpers = list.ToList();
-                }
-                summaScore += ans.Score;
-            }
-            //newAnswers.ForEach(ans => ans.AnswerHelpers = answerHelpers.Where(helper => helper.AnswerId == ans.Id).ToList());
-            newQuestion.Answers = newAnswers.ToList();
-            newQuestion.Score = summaScore;
-        }
-        else 
-        {
-            foreach (var ans in newAnswers)
-            {
-                summaScore += ans.Score;
-            }
-            newQuestion.Answers = newAnswers.ToList(); 
-            newQuestion.Score = summaScore;
-        }
-        if (IsSavedQuestion)
-        {
-            var r = await qServices.UpdateQuestionAsync(newQuestion);
-            if(r is null|| r.Id == Guid.Empty)
-            {
-                toastService.ShowError("Hiba történt a kérdés mentése során.");
-                return;
-            }
-            toastService.ShowSuccess("Kérdés sikeresen frissítve.");
-            newQuestion = r;
-            newAnswers = r.Answers.ToList();
-        }
-        else
-        {
-            var r = await qServices.AddQuestionAsync(newQuestion);
-            if(r is null|| r.Id == Guid.Empty)
-            {
-                toastService.ShowError("Hiba történt a kérdés mentése során.");
-                return;
-            }
-            toastService.ShowSuccess("Kérdés sikeresen mentve.");
-            newQuestion = r;
-            newAnswers = r.Answers.ToList();
-            await AddAnswer();
-            IsSavedQuestion = true;
-        }
-        //IsSavedQuestion = true;
-        StateHasChanged();
-        //await Save.InvokeAsync(newQuestion);
-        //newAnswers.Clear();
-        //answerHelpers.Clear();
-    }
-    private async Task AddAnswer()
     {
-        //AnswerCount++;
+        if (saving) return;
+        if (string.IsNullOrWhiteSpace(newQuestion.Text))
+        {
+            toastService.ShowWarning("A feladat szövege nem lehet üres.");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(newQuestion.Title))
+        {
+            toastService.ShowWarning("A téma nem lehet üres.");
+            return;
+        }
+        var missing = newAnswers.FirstOrDefault(a => string.IsNullOrWhiteSpace(a.Text) || string.IsNullOrWhiteSpace(a.RightAnswer));
+        if (missing is not null)
+        {
+            toastService.ShowWarning($"A(z) {missing.Sequence}. részfeladat szövege és helyes válasza is kell.");
+            activeTabId = $"tab-{missing.Sequence}";
+            return;
+        }
+        saving = true;
         try
         {
+            newQuestion.QType = QuestionType.Komp;
+            newQuestion.Answers = newAnswers.ToList();
+            newQuestion.Helpers = helpers.ToList();
+            newQuestion.Score = newAnswers.Sum(a => a.Score);
+            if (newQuestion.CreatedBy == Guid.Empty) newQuestion.CreatedBy = CreatedBy;
+            newQuestion.Answers.ForEach(a => a.QuestionId = newQuestion.Id);
 
-            var seq = newAnswers.Count + 1; 
-            newAnswer = new Answer() { Id=(-1)*seq, Sequence = seq, QuestionId = newQuestion.Id };
-            newAnswers.Add(newAnswer);
-            //AnswerCount = newAnswers.Count;
-            await Task.Delay(100); // kis késleltetés
-            activeTabId = $"tab-{seq}"; 
-            if (tabRef is not null)
+            var r = IsSavedQuestion ? await qServices.UpdateQuestionAsync(newQuestion) : await qServices.AddQuestionAsync(newQuestion);
+            if (r is null || r.Id == Guid.Empty)
             {
-                StateHasChanged();   // v5: nincs GoToTabAsync, az ActiveTabId paraméter váltja a fület
+                toastService.ShowError("Hiba történt a kérdés mentése során. " + qServices.Error);
+                return;
             }
-            await InvokeAsync(StateHasChanged);
-
+            toastService.ShowSuccess(IsSavedQuestion ? "Kérdés sikeresen frissítve." : "Kérdés sikeresen mentve.");
+            var active = activeTabId;
+            ApplySaved(r);
+            Load(newQuestion, true);
+            activeTabId = active;
         }
-        catch (Exception ex)
+        finally
         {
-            toastService.ShowError($"Hiba történt: {ex.Message}");
-            AnswerCount = newAnswers.Count;
+            saving = false;
         }
     }
-    async Task ClosedTab(Answer removedAnswer)
+
+    /// <summary>A mentett kérdés átvétele ugyanabba a példányba, így a szülő (kérdéslista) is a friss állapotot látja.</summary>
+    void ApplySaved(Question r)
+    {
+        newQuestion.Title = r.Title;
+        newQuestion.Subtitle = r.Subtitle;
+        newQuestion.Text = r.Text;
+        newQuestion.Score = r.Score;
+        newQuestion.Time = r.Time;
+        newQuestion.MinGrade = r.MinGrade;
+        newQuestion.MaxGrade = r.MaxGrade;
+        newQuestion.Subject = r.Subject;
+        newQuestion.Description = r.Description;
+        newQuestion.CreatedBy = r.CreatedBy;
+        newQuestion.Answers = r.Answers ?? new();
+        newQuestion.Helpers = r.Helpers ?? new();
+    }
+
+    private void AddAnswer()
+    {
+        var seq = newAnswers.Count + 1;
+        // Ideiglenes, negatív azonosító: a segítők ehhez kötődnek, a szerver mentéskor a valódira írja át.
+        var tempId = Math.Min(0, newAnswers.Select(a => a.Id).DefaultIfEmpty(0).Min()) - 1;
+        newAnswers.Add(new Answer { Id = tempId, Sequence = seq, QuestionId = newQuestion.Id, Score = 1 });
+        activeTabId = $"tab-{seq}";
+    }
+
+    void ClosedTab(Answer removedAnswer)
     {
         if (newAnswers.Count <= 1) return;
         newAnswers.Remove(removedAnswer);
-        if (removedAnswer.Id > 0)
-        {            // Ha az answer még nincs mentve, akkor nem kell törölni az adatbázisból
-            await qServices.DeleteAnswer(removedAnswer.Id);
-        }
-        toastService.ShowSuccess($"A(z) {removedAnswer.Sequence}. kérdés sikeresen törölve.");
-        AnswerCount = newAnswers.Count;
-        newAnswers.ForEach((answer) => answer.Sequence = newAnswers.IndexOf(answer) + 1);
-        activeTabId = newAnswers.Count > 0 ? $"tab-{newAnswers.Last().Sequence}" : string.Empty;
-        if (tabRef is not null)
-        {
-            StateHasChanged();   // v5: nincs GoToTabAsync, az ActiveTabId paraméter váltja a fület
-        }
-        await InvokeAsync(StateHasChanged);
+        helpers.RemoveAll(h => h.AnswerId == removedAnswer.Id);
+        for (int i = 0; i < newAnswers.Count; i++) newAnswers[i].Sequence = i + 1;
+        activeTabId = $"tab-{newAnswers.Last().Sequence}";
+        toastService.ShowInfo("A részfeladat törlése mentéskor véglegesül.");
     }
 
     private async Task OnOpen(Answer ans)
     {
         var result = await DialogService.ShowDialogAsync<TextEditorDialog>(options =>
         {
-            options.Header.Title = $"{ans.Sequence}. kérdés szerkesztése";
+            options.Header.Title = $"{ans.Sequence}. részfeladat szerkesztése";
             options.Header.CloseAction.Visible = true;
             options.Parameters.Add("Content", ans.Text);
         });
-
-        if (!result.Cancelled && result.Value != null)
+        if (!result.Cancelled && result.Value is string text)
         {
-            ans.Text = (string)result.Value;
+            ans.Text = text;
         }
         activeTabId = $"tab-{ans.Sequence}";
     }
-    private async Task OpenNewHelper(int answerId)
-    {
-        var darab = answerHelpers.Count(h => h.AnswerId == answerId);
-        answerHelper = new AnswerHelper() { Sequence = darab + 1, AnswerId = answerId };
-        var result = await DialogService.ShowDialogAsync<TextEditorDialog>(options =>
-        {
-            options.Header.Title = $"Új segítség hozzáadása";
-            options.Header.CloseAction.Visible = true;
-            options.Parameters.Add("Content", answerHelper.Text);
-        });
-        if (!result.Cancelled && result.Value != null)
-        {
-            answerHelper.Text = (string)result.Value;
-            answerHelpers.Add(answerHelper);
-            toastService.ShowSuccess("Segítség sikeresen hozzáadva.");
-        }
-    }
-    private async Task OpenTextEditor(string content)
+
+    private async Task OpenTextEditor()
     {
         var result = await DialogService.ShowDialogAsync<TextEditorDialog>(options =>
         {
-            options.Header.Title = $"Kérdés szerkesztése";
+            options.Header.Title = "Feladat szövegének szerkesztése";
             options.Header.CloseAction.Visible = true;
-            options.Parameters.Add("Content", content);
+            options.Parameters.Add("Content", newQuestion.Text);
         });
-        if (!result.Cancelled && result.Value != null)
+        if (!result.Cancelled && result.Value is string text)
         {
-            newQuestion.Text = (string)result.Value;
-        }
-        else
-        {
-            toastService.ShowInfo("A szerkesztés megszakítva.");
+            newQuestion.Text = text;
         }
     }
 }
