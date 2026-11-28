@@ -93,15 +93,26 @@
     List<QuestionListView>? FilteredItems => allQuestions.Where(x => x.Text.Contains(nameFilter, StringComparison.CurrentCultureIgnoreCase) && x.Title.Contains(titleFilter, StringComparison.CurrentCultureIgnoreCase) && x.Subject.Contains(subjectFilter, StringComparison.CurrentCultureIgnoreCase)).ToList();
 
     //Filter filter = new();
+    private List<Question>? _source;
+    private int _sourceCount;
     protected override void OnParametersSet()
     {
-        if (questions.Count > 0 && allQuestions.Count == 0)
+        // Újraépítés, ha a szülő új listát adott vagy változott a darabszám (új / törölt kérdés). Régen csak egyszer
+        // épült fel, így az újonnan mentett kérdés újratöltésig nem jelent meg. A teszthez jelölés megmarad.
+        if (ReferenceEquals(questions, _source) && questions.Count == _sourceCount) return;
+        _source = questions;
+        _sourceCount = questions.Count;
+        var selected = allQuestions.Where(q => q.SelectedTest).Select(q => q.Id).ToHashSet();
+        allQuestions.Clear();
         {
             foreach (var item in questions)
             {
                 allQuestions.Add(new()
                 {
                     Answers = item.Answers,
+                    Helpers = item.Helpers ?? new(),
+                    Description = item.Description,
+                    ViewCount = item.ViewCount,
                     CreatedBy = item.CreatedBy,
                     Id = item.Id,
                     MaxGrade = item.MaxGrade,
@@ -113,7 +124,7 @@
                     Text = item.Text,
                     Time = item.Time,
                     Title = item.Title,
-                    SelectedTest = false
+                    SelectedTest = selected.Contains(item.Id)
                 });
             }
         }
@@ -193,6 +204,7 @@
         await AddTest.InvokeAsync(new()
         {
             Answers = item.Answers,
+            Helpers = item.Helpers,
             CreatedBy = item.CreatedBy,
             Id = item.Id,
             MaxGrade = item.MaxGrade,

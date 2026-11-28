@@ -127,6 +127,8 @@ namespace TeszterTests.Components
 
 		[Theory]
 		[InlineData("3,5", "3.5", true)]
+		[InlineData("5,0", "5", true)]
+		[InlineData("5,01", "5", false)]
 		[InlineData("  Derékszögű  háromszög ", "derékszögű háromszög", true)]
 		[InlineData("", "", false)]
 		[InlineData("4", "5", false)]
