@@ -1,102 +1,213 @@
-﻿@using TeszterLibrary.Extensions;
-@inject IToastService toastService
-@inject ILogger<Test_pair> logger
-@if (Answers is not null)
+﻿@* Párosító feladat. Soronként egy pár: bal oldalon a hely (ide kerül a pár), jobb oldalon a fix elem; a kettő egy
+   rács-sorban van, így páronként mindig egyforma magasak. A készletből húzással vagy koppintással lehet elhelyezni
+   (érintőképernyőn és billentyűzettel is). A párosítás az adatszerződés szerint az Answers-be íródik (PairLayout). *@
+@using TeszterLibrary.ViewModel
+
+@if (board is not null)
 {
-    <Make_pair DynamicElementContents="@dynamic" StaticElementContents="pairs" />
-    @* <FluentDragContainer TItem="string"
-                         OnDropEnd="@(e => HandleDropEnd(e.Source.Id,e.Target.Id))">
-        <FluentStack Orientation="Orientation.Horizontal">
-            <FluentStack Orientation="Orientation.Vertical">
-                @foreach (var item in Answers)
-                {
-                    @if (item.Sign)
+    <FluentDragContainer TItem="string" OnDropEnd="@(e => HandleDrop(e.Source.Id, e.Target.Id))">
+        <div class="pair" @onkeydown="OnKeyDown">
+            @if (Interactive)
+            {
+                <FluentText Size="TextSize.Size200" Class="answer-hint">
+                    Húzd a lenti elemeket a bal oldali helyekre, vagy koppints egy elemre, majd a helyére.
+                </FluentText>
+            }
+            <div class="answer-list">
+                <div class="pair-grid @(IsChecked ? "pair-grid--checked" : "")" role="list" aria-label="Párok">
+                    @foreach (var f in board.Fixed)
                     {
-                        var text = pairs.GetValueOrDefault(item.Sequence);
-                        @if (text is null)
-                        {
-                            toastService.ShowError("Hiba történt a kérdés megjelenítése során!");
-                            logger.LogError("Hiba történt a kérdés megjelenítése során!");
-                            return;
-                        }
-                        <FluentStack Orientation="Orientation.Horizontal">
-                            <div style="width:1fr; background-color:khaki;margin:10px; padding:5px;">
-                                @item.Text
-                            </div>
-                            <FluentDropZone Id="@item.AnswerId.ToString()" Draggable="false" Droppable="true">
-                                <div style="border: 2px dotted red; width:1fr; background-color:lightblue;margin:10px;padding:5px;">
-                                    @text
-                                </div>
-                            </FluentDropZone>
-                            @if (!text.Equals("Ide kerül a párja..."))
+                        var placed = board.PlacedAt(f.AnswerId);
+                        <div class="pair-row" role="listitem">
+                            @if (Interactive)
                             {
-                                <FluentButton IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size20.Delete())" OnClick="@(()=>BackList(item.Sequence))" />
+                                <FluentDropZone Id="@($"slot-{f.AnswerId}")" Draggable="@(placed is not null)" Droppable="true" StopPropagation="true" Class="pair-cell">
+                                    @if (placed is null)
+                                    {
+                                        <button type="button" class="pair-slot @(selectedId is not null ? "pair-slot--ready" : "")"
+                                                aria-label="@($"Ide kerül a(z) „{f.Text}” párja")" @onclick="() => SlotClick(f.AnswerId)">
+                                            Ide tedd a párját…
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <div class="pair-card pair-card--placed @(selectedId == placed.AnswerId ? "pair-card--selected" : "")">
+                                            <button type="button" class="pair-card__main" aria-pressed="@(selectedId == placed.AnswerId ? "true" : "false")"
+                                                    @onclick="() => PlacedClick(placed.AnswerId, f.AnswerId)">
+                                                @placed.Text
+                                            </button>
+                                            <button type="button" class="pair-card__remove" title="Visszatesz" aria-label="@($"„{placed.Text}” visszatétele")"
+                                                    @onclick="() => Remove(placed.AnswerId)">×</button>
+                                        </div>
+                                    }
+                                </FluentDropZone>
                             }
-                        </FluentStack>
+                            else
+                            {
+                                <div class="pair-cell">
+                                    @if (placed is null)
+                                    {
+                                        <div class="pair-slot pair-slot--empty">Nincs párja</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="pair-card pair-card--placed pair-card--readonly">@placed.Text</div>
+                                    }
+                                </div>
+                            }
+                            <div class="pair-fixed">@f.Text</div>
+                            @if (IsChecked)
+                            {
+                                <div class="pair-result"><AnswerResult Correct="f.Result" /></div>
+                            }
+                        </div>
                     }
-                    @if (IsChecked && !item.Sign)
-                    {
-                        <span hidden="@item.Result"><FluentIcon Value="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Dismiss())" Color="@Color.Error" /></span>
-                        <span style="color:green" hidden="@(!item.Result)"><FluentIcon Value="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Checkmark())" Color="Color.Primary" /></span>
-                    }
-                    <FluentDivider></FluentDivider>
-                }
-            </FluentStack>
-            <FluentStack Orientation="Orientation.Vertical">
-                @foreach (var item in selectList)
+                </div>
+
+                @if (Interactive)
                 {
-                    <FluentDropZone Id="@item.AnswerId.ToString()" Draggable="true" Droppable="false">
-                        <div style="width:1fr;margin:10px; padding:5px;">
-                            @item.Text
+                    <FluentDropZone Id="pool" Draggable="false" Droppable="true" StopPropagation="true" Class="pair-pool-zone">
+                        <div class="pair-pool @(selectedId is not null && board.SlotOf(selectedId.Value) is not null ? "pair-pool--ready" : "")" @onclick="PoolClick">
+                            <span class="pair-pool__title">Választható elemek</span>
+                            <div class="pair-pool__items">
+                                @foreach (var m in board.Pool)
+                                {
+                                    <FluentDropZone Id="@($"pool-{m.AnswerId}")" Draggable="true" Droppable="true" StopPropagation="true" Class="pair-pool__zone">
+                                        <button type="button" class="pair-card @(selectedId == m.AnswerId ? "pair-card--selected" : "")"
+                                                aria-pressed="@(selectedId == m.AnswerId ? "true" : "false")" @onclick="() => Select(m.AnswerId)" @onclick:stopPropagation="true">
+                                            @m.Text
+                                        </button>
+                                    </FluentDropZone>
+                                }
+                                @if (!board.Pool.Any())
+                                {
+                                    <span class="pair-pool__empty">Minden elem a helyén van.</span>
+                                }
+                            </div>
                         </div>
                     </FluentDropZone>
                 }
-            </FluentStack>
-        </FluentStack>
-    </FluentDragContainer> 
-    <div class="container">
-    </div>*@
-    <QuestionActions ShowCheck="IsCheck" OnCheck="@(() => CallCheck.InvokeAsync(Answers))" OnNext="@(Next.HasDelegate ? EventCallback.Factory.Create(this, Send) : default)" />
+            </div>
+        </div>
+    </FluentDragContainer>
+
+    @if (showIncomplete)
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false" Class="pair-message">
+            Még nem tettél minden elemet a helyére.
+        </FluentMessageBar>
+    }
+
+    <QuestionActions ShowCheck="IsCheck" OnCheck="Check" OnNext="@(Next.HasDelegate ? EventCallback.Factory.Create(this, Send) : default)" />
 }
+
 @code {
     [Parameter] public List<AnswerView> Answers { get; set; } = new();
     [Parameter] public bool IsCheck { get; set; }
     [Parameter] public bool IsChecked { get; set; }
     [Parameter] public EventCallback<List<AnswerView>> Next { get; set; }
     [Parameter] public EventCallback<List<AnswerView>> CallCheck { get; set; }
-    List<AnswerView> tempList = new();
-    Dictionary<int, string> pairs = new();
-    Dictionary<int, string> dynamic = new();
-    protected override void OnAfterRender(bool firstRender)
+
+    PairBoard? board;
+    List<AnswerView>? builtFrom;
+    int? selectedId;
+    bool showIncomplete;
+
+    /// <summary>Kitöltés közben (ellenőrzés után a párosítás csak megjelenik).</summary>
+    bool Interactive => !IsChecked;
+
+    protected override void OnParametersSet()
     {
-        if (firstRender)
+        // Új válaszlista (új kérdés, vagy a szerver ellenőrzött válasza): újraépítés. Ellenőrzött / tárolt válaszoknál
+        // a párosítás az adatszerződésből áll vissza, kitöltéskor a készlet keverve indul.
+        if (Answers is null || ReferenceEquals(Answers, builtFrom)) return;
+        builtFrom = Answers;
+        board = IsChecked ? PairLayout.FromContract(Answers) : PairLayout.ForPlay(Answers);
+        selectedId = null;
+        showIncomplete = false;
+    }
+
+    void Select(int movableId) => selectedId = selectedId == movableId ? null : movableId;
+
+    void SlotClick(int fixedId)
+    {
+        if (selectedId is int m) PlaceSelected(m, fixedId);
+    }
+
+    void PlacedClick(int placedId, int fixedId)
+    {
+        // Kijelölt elem mellett egy foglalt helyre koppintva oda kerül (csere); különben ennek a kijelölése.
+        if (selectedId is int m && m != placedId) PlaceSelected(m, fixedId);
+        else Select(placedId);
+    }
+
+    void PoolClick()
+    {
+        if (selectedId is int m && board!.SlotOf(m) is not null)
         {
-        // Egy pár = két válasz azonos Sequence-szel; a Sign (= Answer.Right) dönti el, melyik oldalra kerül.
-        // Régebben (Excel-feltöltés, kézi szerkesztő) mindkét tag azonos jelölést kapott – ilyenkor a
-        // sorrend dönt: az első a fix oldal, a második a mozgatható.
-        foreach (var pair in Answers.GroupBy(a => a.Sequence))
-        {
-            var items = pair.OrderBy(a => a.AnswerId).ToList();
-            var fix = items.FirstOrDefault(a => a.Sign) ?? items[0];
-            pairs.TryAdd(pair.Key, fix.Text);
-            var other = items.FirstOrDefault(a => !ReferenceEquals(a, fix));
-            if (other is not null) dynamic.TryAdd(pair.Key, other.Text);
-            if (items.Count > 2)
-            {
-                logger.LogWarning("Párosítás: a(z) {Sequence}. párhoz {Count} válasz tartozik, a fölöslegesek kimaradnak.", pair.Key, items.Count);
-            }
-        }
-        if (dynamic.Any())
-        {
-            dynamic.Shuffle();
-        }
+            board.Remove(m);
+            selectedId = null;
         }
     }
+
+    void Remove(int movableId)
+    {
+        board!.Remove(movableId);
+        if (selectedId == movableId) selectedId = null;
+    }
+
+    void PlaceSelected(int movableId, int fixedId)
+    {
+        board!.Place(movableId, fixedId);
+        selectedId = null;
+        showIncomplete = false;
+    }
+
+    void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") selectedId = null;
+    }
+
+    /// <summary>Húzás: hely ← készlet / másik hely; készlet ← hely.</summary>
+    void HandleDrop(string? sourceId, string? targetId)
+    {
+        if (board is null || !Interactive) return;
+        int? movable = MovableFrom(sourceId);
+        if (movable is null) return;
+        if (targetId?.StartsWith("slot-") == true && int.TryParse(targetId[5..], out var fixedId))
+        {
+            PlaceSelected(movable.Value, fixedId);
+        }
+        else if (targetId == "pool" || targetId?.StartsWith("pool-") == true)
+        {
+            board.Remove(movable.Value);
+            selectedId = null;
+        }
+    }
+
+    /// <summary>A húzott elem: a készletből (pool-{id}) vagy egy foglalt helyről (slot-{fixId}).</summary>
+    int? MovableFrom(string? sourceId)
+    {
+        if (sourceId?.StartsWith("pool-") == true && int.TryParse(sourceId[5..], out var id)) return id;
+        if (sourceId?.StartsWith("slot-") == true && int.TryParse(sourceId[5..], out var fixedId)) return board!.PlacedAt(fixedId)?.AnswerId;
+        return null;
+    }
+
+    async Task Check()
+    {
+        board?.WriteBack();
+        await CallCheck.InvokeAsync(Answers);
+    }
+
     async Task Send()
     {
-        if (dynamic.Count == 0)
+        if (board is null) return;
+        if (!board.IsComplete)
         {
-            await Next.InvokeAsync(Answers);
+            showIncomplete = true;
+            return;
         }
+        board.WriteBack();
+        await Next.InvokeAsync(Answers);
     }
 }

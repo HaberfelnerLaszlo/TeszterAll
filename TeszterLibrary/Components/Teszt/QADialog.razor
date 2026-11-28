@@ -48,7 +48,7 @@
                     <Test_comp Answers="questionView.Answers" Texts="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
                     break;
                 case QuestionType.Komp:
-                    <Test_komp Answers="questionView.Answers" questionText="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
+                    <Test_komp Answers="questionView.Answers" Texts="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
                     break;
                 default:
                     <p>Nem tudom mi történt!  @Content.QType.ToString()</p>
@@ -183,11 +183,10 @@
                     }
                 }
                 break;
-            case QuestionType.Pair: //CheckPair() megoldva.
-                foreach (var item in answers)
-                {
-                    item.Result = Content.Answers!.FirstOrDefault(a => a.Id == item.AnswerId)!.Sequence == item.Sequence ? true : false;
-                }
+            case QuestionType.Pair:
+                // Az adatszerződés szerint (PairLayout): a fix elem Sequence-e a mellé tett elem azonosítója; egy pár akkor
+                // jó, ha a két elem tárolt Sequence-e egyezik.
+                PairLayout.Evaluate(answers, Content.Answers!.ToDictionary(a => a.Id, a => a.Sequence));
                 break;
             case QuestionType.Comp:
                 {

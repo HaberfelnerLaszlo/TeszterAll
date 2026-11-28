@@ -172,10 +172,9 @@
                     }
                     break;
                 case QuestionType.Pair:
-                    foreach (var item in answers)
-                    {
-                        item.Result = question.Question.Answers.FirstOrDefault(a => a.Id == item.AnswerId)?.Sequence == item.Sequence ? true : false;
-                    }
+                    // A párosító az adatszerződés szerint küldi a párosítást (PairLayout): a fix elem Sequence-e a mellé
+                    // tett elem azonosítója; egy pár akkor jó, ha a két elem tárolt Sequence-e egyezik.
+                    PairLayout.Evaluate(answers, question.Question.Answers.ToDictionary(a => a.Id, a => a.Sequence));
                     break;
                 case QuestionType.Comp:
                     {
