@@ -1,18 +1,27 @@
-﻿namespace TeszterLibrary.Model
+namespace TeszterLibrary.Model
 {
+    /// <summary>
+    /// A kérdéshez tartozó segítség (a tanuló gyakorló tesztben egyenként, sorrendben kérheti).
+    /// Kérdés szintű, ha <see cref="AnswerId"/> üres; komplex feladatnál egy részfeladathoz is köthető.
+    /// </summary>
     public class AnswerHelper
     {
         public int Id { get; set; }
         /// <summary>
-        /// A válasz azonosítója, melyhez a segítség tartozik.
+        /// A kérdés azonosítója, melyhez a segítség tartozik.
         /// </summary>
-        public int AnswerId { get; set; }
+        public Guid QuestionId { get; set; }
+        /// <summary>
+        /// A részfeladat (válasz) azonosítója; üres = kérdés szintű. Még nem mentett részfeladatnál az ideiglenes
+        /// (negatív) azonosító, a szerver mentéskor átírja.
+        /// </summary>
+        public int? AnswerId { get; set; }
         /// <summary>
         /// A segítség szövege.
         /// </summary>
         public string Text { get; set; } = string.Empty;
         /// <summary>
-        /// A segítség sorszáma.
+        /// A segítség sorszáma a csoportján belül (kérdés / részfeladat), 1-től.
         /// </summary>
         public int Sequence { get; set; }
     }

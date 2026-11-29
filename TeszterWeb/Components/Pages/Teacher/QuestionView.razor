@@ -70,7 +70,7 @@
 		{
 			data.Questions.Add(new() { Question = q, QuestionId = q.Id, Score = q.Score, Time = q.Time });
 		}
-		navi.NavigateTo("newtest");
+		navi.NavigateTo("newtest_w");
 	}
 	private async Task SaveNew(Question question)
 	{
@@ -118,7 +118,7 @@
 			var q = await qService.UpdateQuestionAsync(question);
 			if (q == null)
 			{
-				errorMessage = "Nem sikerült elmenteni a módosításokat!";
+				errorMessage = "Nem sikerült elmenteni a módosításokat! " + qService.Error;
 				toastService.ShowWarning(errorMessage);
 				logger.LogWarning(errorMessage);
 			}

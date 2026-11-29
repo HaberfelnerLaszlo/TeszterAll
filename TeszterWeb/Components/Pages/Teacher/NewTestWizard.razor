@@ -36,8 +36,9 @@
                     <FluentText Block="true">Az új teszt adatai:</FluentText>
                 <FluentStack Orientation="Microsoft.FluentUI.AspNetCore.Components.Orientation.Vertical">
                     <FluentTextInput Placeholder="Teszt neve..." @bind-Value="newTest.Title" Required="true" />
-                    <FluentCombobox Items="@subjects" OptionText="@(t => t?.Name ?? string.Empty)" OptionValue="@(t => t?.Name)" TOption="Subject" TValue="string" @bind-Value="newTest.Subject" Placeholder="Tantárgy..." @bind-Value:after="@(() => { var s = subjects?.FirstOrDefault(x => x?.Name == newTest.Subject); if (s is not null) subjectChange(s); })" Required="true">
-                    </FluentCombobox>
+                    @* FluentSelect: a kombobox (FluentCombobox) a már kijelölt értéket nem írta ki szerkesztéskor, csak a helykitöltőt. *@
+                    <FluentSelect Items="@subjects" OptionText="@(t => t?.Name ?? string.Empty)" OptionValue="@(t => t?.Name)" TOption="Subject" TValue="string" @bind-Value="newTest.Subject" Placeholder="Tantárgy..." @bind-Value:after="@(() => { var s = subjects?.FirstOrDefault(x => x?.Name == newTest.Subject); if (s is not null) subjectChange(s); })" Required="true" aria-label="Tantárgy">
+                    </FluentSelect>
 
                     <FluentCheckbox @bind-Value="newTest.IsPractice" Label="Gyakorló teszt?" />
                     <FluentCheckbox @bind-Value="newTest.IsCheck" Label="Tanuló ellenőrizheti?" />
@@ -253,6 +254,15 @@
                     }
                 }
             }
+            subjects = await sService.GetSubjects();
+            if (subjects is null)
+            {
+                toastService.ShowWarning("Nem lehetet betölteni a tantárgyakat.");
+            }
+            // A betöltött adatok átvétele itt, az adatok megérkezése után. Régen az első kirajzoláskor (OnAfterRender)
+            // történt, ami az aszinkron betöltés közben lefutott: a varázsló üres, 0 azonosítójú teszttel maradt, és
+            // mentéskor a PUT Test/0 hibára futott.
+            ApplyLoadedTest();
             Groups = await gService.GetClasses(data.UserId);
             if (Groups is null)
             {
@@ -268,38 +278,36 @@
             throw;
         }
     }
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            subjects = await sService.GetSubjects();
-            if (subjects is null)
-            {
-                toastService.ShowWarning("Nem lehetet betölteni a tantárgyakat.");
-            }
-            if (data.Questions.Count > 0 && questions is not null && questions.Count > 0)
-            {
-                foreach (TestQuestion item in data.Questions)
-                {
-                    var q = questions.FirstOrDefault(x => x.Id == item.QuestionId);
-                    item.Question = q ?? throw new ArgumentNullException($"A {item.QuestionId} nem volt a kérdések között!");
-                    if (!questions.Remove(item.Question))
-                    {
-                        toastService.ShowWarning($"A {item.QuestionId} kérdés nem törlődött.");
-                        _logger.LogWarning("A {item.QuestionId} kérdés nem törlődött.", item.QuestionId);
-                    }
-                }
-            }
-            if (Id > 0 && editedTest is not null)
-            {
-                newTest = editedTest;
-                TesztQ = data.Questions;
-                if (newTest.TestUsers is not null && newTest.TestUsers.Count > 0)
-                {
-                    TestMembers = newTest.TestUsers.Select(tu => new EducationUser { Id = tu.UserId.ToString() }).ToList();
-                }
-            }
 
+    /// <summary>
+    /// A teszt kérdéseinek összekötése a kérdésbankkal (a már tesztben lévők kikerülnek a választhatók közül), és
+    /// szerkesztésnél a betöltött teszt átvétele.
+    /// </summary>
+    private void ApplyLoadedTest()
+    {
+        if (data.Questions.Count > 0 && questions is not null && questions.Count > 0)
+        {
+            foreach (TestQuestion item in data.Questions)
+            {
+                var q = questions.FirstOrDefault(x => x.Id == item.QuestionId);
+                if (q is null)
+                {
+                    toastService.ShowWarning($"A {item.QuestionId} kérdés nincs a kérdéseid között.");
+                    _logger.LogWarning("A {QuestionId} kérdés nincs a kérdések között.", item.QuestionId);
+                    continue;
+                }
+                item.Question = q;
+                questions.Remove(q);
+            }
+        }
+        if (Id > 0 && editedTest is not null)
+        {
+            newTest = editedTest;
+            TesztQ = data.Questions;
+            if (newTest.TestUsers is not null && newTest.TestUsers.Count > 0)
+            {
+                TestMembers = newTest.TestUsers.Select(tu => new EducationUser { Id = tu.UserId.ToString() }).ToList();
+            }
         }
     }
     private async Task OpenPanelRightAsync()
@@ -431,12 +439,13 @@
 
     async Task OnFinishedAsync()
     {
-        newTest = await tService.UpdateTestAsync(newTest);
-        if (newTest is null)
+        var updated = await tService.UpdateTestAsync(newTest);
+        if (updated is null)
         {
             toastService.ShowWarning($"Teszt frissítése sikertelen, hiba: {tService.ErrorMessage}");
             return;
         }
+        newTest = updated;
         await dialogService.ShowInfoAsync("Teszt varázsló befejezve.");
         navi.NavigateTo("/home");
     }
@@ -452,9 +461,24 @@
             _overlayIsVisible = false;
             return;
         }
-        if (saved || newSaved)
+        if (newTest.Id == 0 && Id > 0)
         {
-            newTest = await tService.UpdateTestAsync(newTest);
+            // Szerkesztés, de a teszt nem töltődött be: ne jöjjön létre helyette új teszt.
+            toastService.ShowError("A szerkesztett teszt nem töltődött be, töltsd újra az oldalt.");
+            _overlayIsVisible = false;
+            return;
+        }
+        if (newTest.Id > 0)
+        {
+            // Sikertelen frissítésnél a teszt marad (régen null lett, és a következő sor összeomlott).
+            var updated = await tService.UpdateTestAsync(newTest);
+            if (updated is null)
+            {
+                toastService.ShowError($"Teszt frissítése sikertelen, hiba: {tService.ErrorMessage}");
+                _overlayIsVisible = false;
+                return;
+            }
+            newTest = updated;
         }
         else
         {
@@ -465,10 +489,11 @@
                 return;
             }
             newTest.CreatedBy = userGuid;
-            newTest = await tService.AddTest(newTest) ?? new();
-            if (newTest.Id > 0)
+            // Sikertelen mentésnél a kitöltött adatok megmaradnak (régen üres tesztre cserélődtek).
+            var added = await tService.AddTest(newTest);
+            if (added is not null && added.Id > 0)
             {
-                toastService.ShowSuccess("Teszt sikeresen mentve.");
+                newTest = added;
                 saved = true;
             }
         }

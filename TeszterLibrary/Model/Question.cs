@@ -69,6 +69,10 @@ namespace TeszterLibrary.Model
         /// </summary>
         public string Description { get; set; } = String.Empty;
         public List<Answer> Answers { get; set; }
+        /// <summary>
+        /// A kérdés összes segítője (kérdés szintű: AnswerId üres; részfeladathoz kötött: AnswerId kitöltve).
+        /// </summary>
+        public List<AnswerHelper> Helpers { get; set; } = new();
 	}
 	public enum QuestionType {All,SC,MC,TF,Open,Seq,Pair,Comp,Komp }
 }

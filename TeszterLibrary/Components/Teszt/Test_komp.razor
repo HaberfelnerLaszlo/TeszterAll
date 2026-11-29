@@ -1,5 +1,4 @@
-﻿@inject IDialogService DialogService
-<FluentMultiSplitter Orientation="Orientation.Horizontal">
+﻿<FluentMultiSplitter Orientation="Orientation.Horizontal">
     <FluentMultiSplitterPane Min="20%">
         <div class="komp-panel">
             @SafeHtml.Markup(Texts)
@@ -16,14 +15,16 @@
                             <div class="komp-panel">
                                 @SafeHtml.Markup(answer.Text)
                             </div>
-                        <FluentTextInput @bind-Value="answer.AnswerText" Placeholder="Írd ide a válaszod!" Label="Válaszod"/>
-                            @if(answer.AnswerHelpers?.Count > 0)
+                        <div class="answer-input">
+                            <FluentTextInput @bind-Value="answer.AnswerText" Placeholder="Írd ide a válaszod!" Label="Válaszod" ReadOnly="@(!Next.HasDelegate && !IsCheck)" />
+                            @if (IsChecked)
                             {
-                                <FluentText Block="true">Válasz segítők: </FluentText>
-                                @foreach (var item in answer.AnswerHelpers) 
-                                {
-                                    <FluentButton Title="@item.Sequence.ToString()" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Info())" OnClick="@(async () => await DialogService.ShowInfoAsync(item.Text, $"{item.Sequence}. segítség", "Bezár"))" />
-                                }
+                                <AnswerResult Correct="answer.Result" />
+                            }
+                        </div>
+                            @if (Hints is not null && answer.HelperCount > 0)
+                            {
+                                <HintPanel Source="Hints" AnswerId="answer.AnswerId" Total="answer.HelperCount" RequestNext="RequestHint" Title="Segítség" />
                             }
                         </FluentTab> 
                     }
@@ -42,4 +43,8 @@
     [Parameter] public bool IsChecked { get; set; }
     [Parameter] public EventCallback<List<AnswerView>> Next { get; set; }
     [Parameter] public EventCallback<List<AnswerView>> CallCheck { get; set; }
+    /// <summary>A megnyitott segítségek közös listája; null = nincs segítség (nem gyakorló teszt / eredménynézet).</summary>
+    [Parameter] public List<HelperView>? Hints { get; set; }
+    /// <summary>A részfeladat következő segítségének lekérése.</summary>
+    [Parameter] public Func<int?, Task<HelperView?>> RequestHint { get; set; } = _ => Task.FromResult<HelperView?>(null);
 }

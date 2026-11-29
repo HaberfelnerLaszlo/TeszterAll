@@ -7,6 +7,20 @@
       "runtimeArgs": ["run", "--project", "TeszterWeb", "--launch-profile", "https", "--no-build"],
       "port": 8081,
       "url": "https://localhost:8081"
+    },
+    {
+      "name": "TeszterData API (helyi)",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "D:/repos/TeszterData/TeszterData.csproj", "--launch-profile", "TeszterData", "--no-build"],
+      "port": 7026,
+      "url": "https://localhost:7026"
+    },
+    {
+      "name": "TeszterWeb (helyi API)",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "TeszterWeb", "--launch-profile", "https", "--no-build", "--", "--ApiUrl=https://localhost:7026"],
+      "port": 8081,
+      "url": "https://localhost:8081"
     }
   ]
 }

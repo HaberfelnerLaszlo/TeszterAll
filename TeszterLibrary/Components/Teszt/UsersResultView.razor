@@ -24,7 +24,7 @@
             {
                 <FluentText Block="true">Egészítsd ki a szöveget!</FluentText>
             }
-            else
+            else if (qR.Type != QuestionType.Komp)   @* komplexnél a feladatszöveg a részfeladatok mellett látszik *@
             {
                 <FluentText Block="true">@SafeHtml.Markup(qR.QText)</FluentText>
             }
@@ -40,6 +40,7 @@
                             <FluentButton Appearance="ButtonAppearance.Outline" OnClick="()=>Change(answers,qR)">Módosítás</FluentButton>
                             <FluentButton Appearance="ButtonAppearance.Outline" OnClick="()=>Ok(answers,qR)">Elfogadva</FluentButton>
                         </FluentStack>
+                        <HelperUsageView Result="answers" />
                         <ViewAnswerResult Answers="answers.Answers" QType="qR.Type" Texts="@qR.QText" />
                     </FluentTab>
                 }
@@ -51,6 +52,7 @@
                             <FluentText Block="true">@(answers.Time.ToTime())</FluentText>
                             <FluentButton Appearance="ButtonAppearance.Outline" OnClick="()=>Change(answers,qR)">Módosítás</FluentButton>
                         </FluentStack>
+                        <HelperUsageView Result="answers" />
                         <ViewAnswerResult Answers="answers.Answers" QType="qR.Type" Texts="@qR.QText" />
                     </FluentTab>
                 }

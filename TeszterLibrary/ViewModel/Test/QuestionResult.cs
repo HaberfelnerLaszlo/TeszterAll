@@ -26,6 +26,14 @@
         /// A válaszok.
         /// </summary>
         public List<AnswerView>? Answers { get; set; }
+        /// <summary>
+        /// A kérdéshez tartozó összes segítség száma.
+        /// </summary>
+        public int HelperCount { get; set; }
+        /// <summary>
+        /// A tanuló által megnyitott segítségek (gyakorló tesztben), a megnyitás sorrendjében.
+        /// </summary>
+        public List<HelperView> OpenedHelpers { get; set; } = new();
 
     }
 }

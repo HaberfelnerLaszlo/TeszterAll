@@ -152,6 +152,10 @@
 
                     <FluentButton Appearance="ButtonAppearance.Outline" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size20.Add())" OnClick="AddAnswer">@(newQuestion.QType == QuestionType.Pair ? "Új pár" : "Új válasz")</FluentButton>
                 </div>
+                <div class="editor-section" hidden="@hiddenForm">
+                    @* Kérdés szintű segítők (gyakorló tesztben kérhetők), minden kérdéstípusnál. *@
+                    <HelperListEditor Helpers="helpers" Title="Segítségek" />
+                </div>
             </FluentStack>
         </FluentGridItem>
     </FluentGrid>
@@ -172,18 +176,11 @@
         bool showModal = false, hiddenForm = true;
     public Answer newAnswer { get; set; } = new Answer();
     public List<Answer> newAnswers = new List<Answer>();
+    List<AnswerHelper> helpers = new();
+    Question? loadedFrom;
 
     int k = 1; //Kiegészító feladatnál hányadik beszúrás kerül be.
 
-    protected override Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            newAnswers.Add(new Answer() { Sequence = 1 });
-            newAnswers.Add(new Answer() { Sequence = 2 });
-        }
-        return base.OnAfterRenderAsync(firstRender);
-    }
     protected override void OnParametersSet()
     {
         if (!New)
@@ -194,12 +191,26 @@
         {
             newQuestion.Subject = subjects.First().Name;
         }
-        if (newQuestion.Answers != null)
+        // A szülő újrarenderelése is meghívja: csak másik kérdésnél töltünk újra, különben elveszne a szerkesztés.
+        if (ReferenceEquals(newQuestion, loadedFrom)) return;
+        loadedFrom = newQuestion;
+        helpers = (newQuestion.Helpers ?? new()).ToList();
+        if (newQuestion.Answers is null || newQuestion.Answers.Count == 0)
+        {
+            // Új kérdés: két üres válasz a kitöltéshez. Régen az első kirajzolás után minden kérdéshez hozzáadódott,
+            // így szerkesztéskor két üres válasz is elment, és a szerver (kötelező válaszszöveg) 400-zal elutasította.
+            newAnswers.Clear();
+            newAnswers.Add(new Answer() { Sequence = 1 });
+            newAnswers.Add(new Answer() { Sequence = 2 });
+        }
+        else
         {
             newAnswers.Clear();
             foreach (var item in newQuestion.Answers)
             {
-                newAnswers.Add(new Answer() { Right = item.Right, Sequence = item.Sequence, Text = item.Text });
+                // Az azonosító is megmarad: régen 0-val ment vissza, így a szerver minden mentéskor új válaszokat
+                // szúrt be (vagy törölte a régieket), és a helyes válasz / pont is elveszett.
+                newAnswers.Add(new Answer() { Id = item.Id, QuestionId = item.QuestionId, Right = item.Right, Sequence = item.Sequence, Text = item.Text, RightAnswer = item.RightAnswer, Score = item.Score });
             }
             if (newQuestion.QType == QuestionType.Pair)
             {
@@ -274,6 +285,7 @@
         if (string.IsNullOrEmpty(valasz))
         {
             newQuestion.Answers = newAnswers.ToList();
+            newQuestion.Helpers = helpers.ToList();
             await Save.InvokeAsync(newQuestion);
             return;
         }

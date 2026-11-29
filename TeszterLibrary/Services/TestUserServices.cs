@@ -43,7 +43,8 @@ namespace TeszterLibrary.Services
 		/// <returns></returns>
 		public async Task<List<TestUser>?> GetTestUsers(int tId)
 		{
-			var list = await _service.Get<List<TestUser>?>($"TUser/Member/{tId}");
+			// A TUser/Member a kitöltők számát adja (int[2]); a lista a TUser/TUsers végponton van (üresnél 404 → null).
+			var list = await _service.Get<List<TestUser>?>($"TUser/TUsers/{tId}");
 			return list;
 		}
 		/// <summary>
@@ -113,6 +114,18 @@ namespace TeszterLibrary.Services
 			var response = await _service.Post<QuestionView>($"TUser/Check",questionView);
 			if (response is null) return null;
 			return response;
+		}
+		/// <summary>
+		/// A következő segítség kérése gyakorló tesztben (a szerver rögzíti a megnyitást).
+		/// </summary>
+		/// <param name="tUserId">TestUser azonosító</param>
+		/// <param name="testQuestionId">Tesztkérdés azonosító</param>
+		/// <param name="answerId">Komplex feladatnál a részfeladat; üres = kérdés szintű segítség</param>
+		/// <returns>A segítség, vagy null, ha nincs több / nem kérhető.</returns>
+		public async Task<HelperView?> RequestHint(int tUserId, int testQuestionId, int? answerId)
+		{
+			var uri = $"TUser/Hint/{tUserId}/{testQuestionId}" + (answerId is int a ? $"?answerId={a}" : string.Empty);
+			return await _service.PostAs<HelperView>(uri);
 		}
 		public async Task<TestUser?> AddTestUser(TestUser testUser)
 		{

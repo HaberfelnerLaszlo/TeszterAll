@@ -123,3 +123,87 @@
     border: 1px dashed var(--colorNeutralStroke1, #d1d1d1);
     border-radius: var(--borderRadiusMedium, 4px);
 }
+
+/* Segítség panel (HintPanel): egyszerre egy segítség látszik. */
+.hint-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--spacingVerticalS);
+    margin: var(--spacingVerticalM) 0;
+}
+
+.hint-panel__card {
+    align-self: stretch;
+    padding: var(--spacingVerticalS) var(--spacingHorizontalM);
+    border-left: var(--strokeWidthThickest) solid var(--colorPaletteYellowBorderActive);
+    border-radius: var(--borderRadiusMedium);
+    background: var(--colorPaletteYellowBackground1);
+    text-align: left;
+}
+
+.hint-panel__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacingHorizontalS);
+}
+
+.hint-panel__nav {
+    display: inline-flex;
+}
+
+.hint-panel__text {
+    margin-top: var(--spacingVerticalXS);
+}
+
+/* Segítők szerkesztése (HelperListEditor). */
+.helper-editor {
+    margin: var(--spacingVerticalM) 0;
+}
+
+.helper-editor__list {
+    margin: var(--spacingVerticalS) 0 0;
+    padding-left: var(--spacingHorizontalXXL);
+}
+
+.helper-editor__item {
+    padding: var(--spacingVerticalXS) 0;
+    border-bottom: var(--strokeWidthThin) solid var(--colorNeutralStroke3);
+}
+
+.helper-editor__item > * {
+    vertical-align: middle;
+}
+
+.helper-editor__text {
+    display: inline-block;
+    max-width: 70%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.helper-editor__text p {
+    display: inline;
+    margin: 0;
+}
+
+.helper-editor__actions {
+    float: right;
+}
+
+/* Tanári betekintés: felhasznált segítségek (HelperUsageView). */
+.helper-usage {
+    margin: var(--spacingVerticalS) 0;
+    text-align: left;
+}
+
+.helper-usage__list {
+    margin: var(--spacingVerticalXS) 0 0;
+}
+
+.helper-usage__meta {
+    color: var(--colorNeutralForeground3);
+    font-size: var(--fontSizeBase200);
+}

@@ -25,6 +25,34 @@ namespace TeszterLibrary.ViewModel
         /// </summary>
         public int Time { get; set; }
         public List<AnswerView>? Answers { get; set; }
+        /// <summary>
+        /// Kérhet-e segítséget a tanuló (csak gyakorló tesztben).
+        /// </summary>
+        public bool HintsAllowed { get; set; }
+        /// <summary>
+        /// A kérdés szintű segítségek száma (a szövegük csak kérésre jön).
+        /// </summary>
+        public int HelperCount { get; set; }
+        /// <summary>
+        /// A már megnyitott segítségek (kérdés szintű és részfeladat), sorrendben. A segítség panel ehhez ad hozzá.
+        /// </summary>
+        public List<HelperView> OpenedHelpers { get; set; } = new();
+    }
+    /// <summary>
+    /// Egy segítség a tanulói és a tanári nézetben.
+    /// </summary>
+    public record HelperView
+    {
+        public int Id { get; set; }
+        /// <summary>A részfeladat azonosítója (komplex feladatnál), kérdés szintű segítségnél üres.</summary>
+        public int? AnswerId { get; set; }
+        /// <summary>Sorszám a csoportján belül, 1-től.</summary>
+        public int Sequence { get; set; }
+        public string Text { get; set; } = string.Empty;
+        /// <summary>Mikor nyitotta meg a tanuló (tanári betekintéshez).</summary>
+        public DateTime? OpenedAt { get; set; }
+
+        public static HelperView From(AnswerHelper h) => new() { Id = h.Id, AnswerId = h.AnswerId, Sequence = h.Sequence, Text = h.Text };
     }
     public record AnswerView
     {
@@ -48,9 +76,9 @@ namespace TeszterLibrary.ViewModel
         public int Score { get; set; }
         public string AnswerText { get; set; } = string.Empty;
         /// <summary>
-        /// Válasz segédletek
+        /// A részfeladathoz kérhető segítségek száma (komplex feladat).
         /// </summary>
-        public List<AnswerHelper>? AnswerHelpers { get; set; }
+        public int HelperCount { get; set; }
 
     }
 }

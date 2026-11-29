@@ -1,0 +1,96 @@
+@inject IDialogService DialogService
+@using Icons = Microsoft.FluentUI.AspNetCore.Components.Icons
+@* Segítők szerkesztése egy csoportban (kérdés szint vagy egy részfeladat). A közös listát szerkeszti; a mentés a kérdéssel
+   együtt történik (a szerver szinkronizál), így törléskor sincs azonnali hívás. A sorrend a tanulói kérés sorrendje. *@
+<div class="helper-editor">
+    <FluentStack Orientation="Orientation.Horizontal" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="8">
+        <FluentText Weight="TextWeight.Semibold">@Title</FluentText>
+        <FluentButton Appearance="ButtonAppearance.Outline" IconStart="@(new Icons.Regular.Size16.Add())" OnClick="AddAsync">Új segítség</FluentButton>
+    </FluentStack>
+    @if (Group.Count == 0)
+    {
+        <FluentText Size="TextSize.Size200" Class="hint">Még nincs segítség. A tanulók gyakorló tesztben egyenként, ebben a sorrendben kérhetik.</FluentText>
+    }
+    else
+    {
+        <ol class="helper-editor__list">
+            @foreach (var item in Group)
+            {
+                var h = item;
+                var i = Group.IndexOf(h);
+                <li class="helper-editor__item">
+                    <span class="helper-editor__text">@SafeHtml.Markup(h.Text)</span>
+                    <span class="helper-editor__actions">
+                        <FluentButton Appearance="ButtonAppearance.Subtle" Title="Feljebb" aria-label="@($"{i + 1}. segítség feljebb")" Disabled="@(i == 0)" OnClick="@(() => Move(h, -1))" IconStart="@(new Icons.Regular.Size16.ArrowUp())" />
+                        <FluentButton Appearance="ButtonAppearance.Subtle" Title="Lejjebb" aria-label="@($"{i + 1}. segítség lejjebb")" Disabled="@(i == Group.Count - 1)" OnClick="@(() => Move(h, 1))" IconStart="@(new Icons.Regular.Size16.ArrowDown())" />
+                        <FluentButton Appearance="ButtonAppearance.Subtle" Title="Szerkesztés" aria-label="@($"{i + 1}. segítség szerkesztése")" OnClick="@(() => EditAsync(h))" IconStart="@(new Icons.Regular.Size16.Edit())" />
+                        <FluentButton Appearance="ButtonAppearance.Subtle" Title="Törlés" aria-label="@($"{i + 1}. segítség törlése")" OnClick="@(() => Remove(h))" IconStart="@(new Icons.Regular.Size16.Delete())" />
+                    </span>
+                </li>
+            }
+        </ol>
+    }
+</div>
+
+@code {
+    /// <summary>A kérdés összes segítője (minden csoport); a szerkesztő ebben dolgozik.</summary>
+    [Parameter, EditorRequired] public List<AnswerHelper> Helpers { get; set; } = new();
+    /// <summary>A csoport: üres = kérdés szintű, különben a részfeladat (akár ideiglenes, negatív) azonosítója.</summary>
+    [Parameter] public int? AnswerId { get; set; }
+    [Parameter] public string Title { get; set; } = "Segítségek";
+    [Parameter] public EventCallback Changed { get; set; }
+
+    List<AnswerHelper> Group => Helpers.Where(h => h.AnswerId == AnswerId).OrderBy(h => h.Sequence).ToList();
+
+    /// <summary>A csoport sorszámai 1-től, a megadott sorrendben.</summary>
+    void Renumber(List<AnswerHelper> ordered)
+    {
+        for (int i = 0; i < ordered.Count; i++) ordered[i].Sequence = i + 1;
+    }
+
+    async Task AddAsync()
+    {
+        var text = await EditTextAsync("Új segítség", string.Empty);
+        if (text is null) return;
+        Helpers.Add(new AnswerHelper { AnswerId = AnswerId, Text = text, Sequence = Group.Count + 1 });
+        await Changed.InvokeAsync();
+    }
+
+    async Task EditAsync(AnswerHelper h)
+    {
+        var text = await EditTextAsync($"{h.Sequence}. segítség szerkesztése", h.Text);
+        if (text is null) return;
+        h.Text = text;
+        await Changed.InvokeAsync();
+    }
+
+    async Task Remove(AnswerHelper h)
+    {
+        Helpers.Remove(h);
+        Renumber(Group);
+        await Changed.InvokeAsync();
+    }
+
+    async Task Move(AnswerHelper h, int delta)
+    {
+        var ordered = Group;
+        var i = ordered.IndexOf(h);
+        var j = i + delta;
+        if (i < 0 || j < 0 || j >= ordered.Count) return;
+        (ordered[i], ordered[j]) = (ordered[j], ordered[i]);
+        Renumber(ordered);
+        await Changed.InvokeAsync();
+    }
+
+    async Task<string?> EditTextAsync(string title, string content)
+    {
+        var result = await DialogService.ShowDialogAsync<TextEditorDialog>(options =>
+        {
+            options.Header.Title = title;
+            options.Header.CloseAction.Visible = true;
+            options.Parameters.Add("Content", content);
+        });
+        if (result.Cancelled || result.Value is not string text || string.IsNullOrWhiteSpace(text)) return null;
+        return text;
+    }
+}

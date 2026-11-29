@@ -1,0 +1,23 @@
+@* Tanári betekintés: a tanuló hány segítséget nyitott meg ennél a kérdésnél (gyakorló tesztben), és melyeket. *@
+@if (Result.HelperCount > 0)
+{
+    <div class="helper-usage">
+        <FluentText Weight="TextWeight.Semibold">@($"Felhasznált segítség: {Result.OpenedHelpers.Count} / {Result.HelperCount}")</FluentText>
+        @if (Result.OpenedHelpers.Count > 0)
+        {
+            <ol class="helper-usage__list">
+                @foreach (var h in Result.OpenedHelpers)
+                {
+                    <li>
+                        <span class="helper-usage__meta">@(h.AnswerId is null ? "Feladat" : "Részfeladat") – @h.Sequence. segítség@(h.OpenedAt is DateTime t ? $", {t:yyyy.MM.dd HH:mm}" : string.Empty)</span>
+                        <div>@SafeHtml.Markup(h.Text)</div>
+                    </li>
+                }
+            </ol>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public QuestionResult Result { get; set; } = default!;
+}

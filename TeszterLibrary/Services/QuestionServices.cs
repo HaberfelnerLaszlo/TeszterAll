@@ -50,18 +50,20 @@ namespace TeszterLibrary.Services
 		{
 			try
 			{
+				// A szerver a mentett kérdést adja vissza (a válaszok és segítők valódi azonosítóival); régen a bemenet
+				// ment vissza, így a kliens ideiglenes azonosítókkal dolgozott tovább.
 				var v = await _service.Post("Question",question);
 				if (v is null)
 				{
 					Error = _service.ErrorMessage;
 					return default;
 				}
+				return v;
 			}
 			catch (Exception)
 			{
 				throw;
 			}
-			return question;
 		}
 		/// <summary>
 		/// This method update and existing product and saves the changes
@@ -73,6 +75,7 @@ namespace TeszterLibrary.Services
 			try
 			{
 				var q =await _service.Put($"Question/{question.Id}",question);
+				if (q is null) Error = _service.ErrorMessage;
 				return q;
 			}
 			catch (Exception)
