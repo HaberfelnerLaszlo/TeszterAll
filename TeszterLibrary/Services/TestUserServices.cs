@@ -43,7 +43,8 @@ namespace TeszterLibrary.Services
 		/// <returns></returns>
 		public async Task<List<TestUser>?> GetTestUsers(int tId)
 		{
-			var list = await _service.Get<List<TestUser>?>($"TUser/Member/{tId}");
+			// A TUser/Member a kitöltők számát adja (int[2]); a lista a TUser/TUsers végponton van (üresnél 404 → null).
+			var list = await _service.Get<List<TestUser>?>($"TUser/TUsers/{tId}");
 			return list;
 		}
 		/// <summary>

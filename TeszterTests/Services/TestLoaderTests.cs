@@ -70,7 +70,8 @@ namespace TeszterTests.Services
                 var p when p.StartsWith("/TUser/Test/") => StubHttpHandler.Json(HttpStatusCode.OK, Questions),
                 "/Test/7" => StubHttpHandler.Json(HttpStatusCode.OK, """{"id":7,"title":"Dolgozat","testQuestions":[],"testUsers":[]}"""),
                 "/Tq/Test/7" => StubHttpHandler.Json(HttpStatusCode.OK, """[{"id":1,"testId":7},{"id":2,"testId":7}]"""),
-                "/TUser/Member/7" => StubHttpHandler.Json(HttpStatusCode.OK, """[{"id":3,"testId":7,"userId":"6f1c4f0e-8f5d-4a52-9d0f-2f0d8b1a1c11"}]"""),
+                "/TUser/TUsers/7" => StubHttpHandler.Json(HttpStatusCode.OK, """[{"id":3,"testId":7,"userId":"6f1c4f0e-8f5d-4a52-9d0f-2f0d8b1a1c11"}]"""),
+                "/TUser/Member/7" => StubHttpHandler.Json(HttpStatusCode.OK, "[1,1]"),   // a számlálók: nem lista
                 "/Tqu/Result/7" => StubHttpHandler.Json(HttpStatusCode.OK, "[]"),
                 _ => new HttpResponseMessage(HttpStatusCode.NotFound),
             };
