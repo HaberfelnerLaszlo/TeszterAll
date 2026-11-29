@@ -82,6 +82,12 @@ body {
     }
 }
 
+/* Navigációs oszlop: függőlegesen görgethető, vízszintesen soha (összecsukva 64 px széles) */
+.app-nav {
+    overflow-x: hidden;
+    transition: width var(--durationNormal) var(--curveEasyEase);
+}
+
 .app-footer {
     display: flex;
     justify-content: flex-end;

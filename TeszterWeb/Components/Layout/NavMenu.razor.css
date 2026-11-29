@@ -1,0 +1,105 @@
+.nav-shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    background: var(--colorNeutralBackground4);   /* a FluentNav alapértelmezett háttere */
+}
+
+/* ===== Összecsukás gomb (csak asztali nézetben) ===== */
+.nav-toggle {
+    display: flex;
+    justify-content: flex-end;
+    padding: var(--spacingVerticalXS) var(--spacingHorizontalXS) 0;
+}
+
+.nav-shell.is-collapsed .nav-toggle {
+    justify-content: center;
+}
+
+    .nav-toggle ::deep fluent-button {
+        min-width: 0;
+    }
+
+.nav-toggle__label {
+    color: var(--colorNeutralForeground3);
+    font-size: var(--fontSizeBase200);
+}
+
+/* ===== Ikonsáv ===== */
+.nav-rail {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacingVerticalXXS);
+    margin: 0;
+    padding: var(--spacingVerticalS) 0;
+    list-style: none;
+}
+
+    .nav-rail ::deep .nav-rail__item {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border-radius: var(--borderRadiusMedium);
+        color: var(--colorNeutralForeground2);
+        text-decoration: none;
+    }
+
+        .nav-rail ::deep .nav-rail__item:hover {
+            background: var(--colorNeutralBackground4Hover);
+            color: var(--colorNeutralForeground2Hover);
+        }
+
+        .nav-rail ::deep .nav-rail__item:focus-visible {
+            outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+            outline-offset: -2px;
+        }
+
+        /* Aktív oldal: brand színű ikon és bal oldali jelzősáv, mint a teljes menüben */
+        .nav-rail ::deep .nav-rail__item.active {
+            background: var(--colorNeutralBackground4Selected, var(--colorNeutralBackground4Hover));
+            color: var(--colorBrandForeground1);
+        }
+
+            .nav-rail ::deep .nav-rail__item.active::before {
+                content: "";
+                position: absolute;
+                left: -4px;
+                top: 10px;
+                bottom: 10px;
+                width: 3px;
+                border-radius: var(--borderRadiusCircular);
+                background: var(--colorCompoundBrandStroke);
+            }
+
+        .nav-rail ::deep .nav-rail__item svg {
+            fill: currentColor;
+        }
+
+.nav-rail__divider {
+    width: 24px;
+    height: 1px;
+    margin: var(--spacingVerticalXS) 0;
+    background: var(--colorNeutralStroke2);
+}
+
+/* Asztali nézet: összecsukva az ikonsáv látszik a teljes menü helyett */
+@media (min-width: 769px) {
+    .nav-shell.is-collapsed .nav-full {
+        display: none;
+    }
+
+    .nav-shell.is-collapsed .nav-rail {
+        display: flex;
+    }
+}
+
+/* Mobilon a hamburger-fiók mindig a teljes menüt mutatja, összecsukás nélkül */
+@media (max-width: 768px) {
+    .nav-toggle {
+        display: none;
+    }
+}
