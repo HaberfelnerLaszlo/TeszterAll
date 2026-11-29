@@ -1,0 +1,68 @@
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.resolved {
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--colorNeutralBackground2);
+}
+
+.hint {
+    color: var(--colorNeutralForeground3);
+    font-size: .9rem;
+    font-weight: normal;
+}
+
+.students {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.students th,
+.students td {
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--colorNeutralStroke2);
+    vertical-align: top;
+}
+
+.level {
+    display: inline-block;
+    font-size: .8rem;
+    padding: 1px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--colorNeutralStroke2);
+    white-space: nowrap;
+}
+
+.level.l1 {
+    background: var(--colorPaletteMarigoldBackground1);
+    color: var(--colorPaletteDarkOrangeForeground2);
+}
+
+.level.l2 {
+    background: var(--colorPaletteRedBackground1);
+    color: var(--colorPaletteRedForeground1);
+}
+
+.signals {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.signals li {
+    border-left: 3px solid var(--colorPaletteMarigoldBorder2);
+    padding: 2px 8px;
+}
+
+.signals li.s2 {
+    border-left-color: var(--colorPaletteRedBorder2);
+}

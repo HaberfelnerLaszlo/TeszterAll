@@ -1,4 +1,6 @@
 ﻿@inject IDialogService DialogService
+@inject QuestionServices QuestionService
+@inject IToastService ToastService
 <FluentDataGrid Id="questiongrid" Items=@FilteredItems?.AsQueryable() Pagination="pagination" GridTemplateColumns="1fr 0.8fr 2.4fr 0.2fr 0.6fr 0.6fr 1fr" TGridItem=QuestionListView ResizableColumns=true>
     <TemplateColumn Title="Tantárgy" Sortable="true" Align=DataGridCellAlignment.Center>
         <ColumnOptions>
@@ -27,6 +29,10 @@
             </div>
         </ColumnOptions>
         <ChildContent>
+            @if (context.IsDraft)
+            {
+                <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="@(context.Origin == "ai" ? "Piszkozat (AI)" : "Piszkozat")" Title="Jóváhagyásig nem tehető tesztbe" />
+            }
             @SafeHtml.Markup(context.Text)
         </ChildContent>
     </TemplateColumn>
@@ -72,7 +78,11 @@
         <FluentButton Title="Betekintés" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Search())" OnClick="@(()=>OpenAsync(context))"></FluentButton>
         <FluentButton Title="Szerkesztés" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Edit())" OnClick="@(() => SetQuestionForUpdate(context))" />
         <FluentButton Title="Törlés" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Delete())" OnClick="@((async () => await DeleteQ(context)))" />
-        <FluentButton Title="Teszthez add" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Add())" OnClick="@(() => Add(context))" Disabled="context.SelectedTest"/>
+        @if (context.IsDraft)
+        {
+            <FluentButton Title="Jóváhagyás (utána tesztbe tehető)" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Checkmark())" OnClick="@(() => ApproveAsync(context))" />
+        }
+        <FluentButton Title="Teszthez add" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Add())" OnClick="@(() => Add(context))" Disabled="context.SelectedTest || context.IsDraft"/>
     </TemplateColumn>
 </FluentDataGrid>
 <FluentPaginator State="@pagination" />
@@ -124,11 +134,26 @@
                     Text = item.Text,
                     Time = item.Time,
                     Title = item.Title,
+                    Status = item.Status,
+                    Origin = item.Origin,
                     SelectedTest = selected.Contains(item.Id)
                 });
             }
         }
 
+    }
+    /// <summary>Piszkozat jóváhagyása: a lista helyben frissül (a forráskérdés állapota is).</summary>
+    private async Task ApproveAsync(QuestionListView question)
+    {
+        if (!await QuestionService.ApproveAsync(question.Id))
+        {
+            ToastService.ShowError("A jóváhagyás nem sikerült.");
+            return;
+        }
+        question.Status = QuestionStatus.Approved;
+        var source = questions.FirstOrDefault(q => q.Id == question.Id);
+        if (source is not null) source.Status = QuestionStatus.Approved;
+        ToastService.ShowSuccess("Jóváhagyva: a kérdés tesztbe tehető.");
     }
     private async Task SetQuestionForUpdate(Question question)
     {

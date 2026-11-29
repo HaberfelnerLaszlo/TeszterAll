@@ -56,6 +56,12 @@ namespace TeszterLibrary.Services
 		public async Task<SuspicionStudentView?> RestoreSignal(int id) => await _service.PostAs<SuspicionStudentView>($"Math/Suspicion/Signal/{id}/Restore");
 		public async Task<SuspicionStudentView?> DecideBadge(Guid studentId, string code, bool confirm) =>
 			await _service.PostAs<SuspicionStudentView>($"Math/Suspicion/Student/{studentId}/Badge/{Uri.EscapeDataString(code)}/{(confirm ? "Confirm" : "Reject")}");
+		/// <summary>Nehézségjelentés (elakadt tanulók) a tanár osztályaira vagy egy osztályra.</summary>
+		public async Task<StruggleReportView?> GetStruggleReport(string? classId, int days)
+			=> await _service.Get<StruggleReportView>($"Struggle?days={days}" + (string.IsNullOrEmpty(classId) ? "" : $"&classId={Uri.EscapeDataString(classId)}"));
+		/// <summary>Álnév (a mesterséges intelligencia jelentéséből) feloldása a saját diákok között.</summary>
+		public async Task<StruggleStudentView?> ResolvePseudonym(string pseudonym)
+			=> await _service.Get<StruggleStudentView>($"Struggle/Resolve/{Uri.EscapeDataString(pseudonym.Trim())}");
 		public async Task<List<Guid>?> GetGroups() => await _service.Get<List<Guid>>("Math/Groups");
 		public async Task<StudentProgressView?> GetProgress(Guid id) => await _service.Get<StudentProgressView>($"Math/Progress/{id}");
 		public async Task<List<LeaderboardClassView>?> GetLeaderboardClasses() => await _service.Get<List<LeaderboardClassView>>("Math/Leaderboard");

@@ -24,6 +24,7 @@
     [Parameter] public string UserId { get; set; }
     int cellCount;
     int score = 0, time = 0, minGrade = 1, maxGrade = 12, k = 1;
+    int saved, failed;   // a feltöltés eredménye (mentett / kihagyott vagy sikertelen sorok)
     string title = string.Empty, subtitle = string.Empty, subject = string.Empty, modalHeader = string.Empty, modalBody = string.Empty;
     bool isOk = true, IsUpload = false, showModal = false;
     List<Subject> subjects = [];
@@ -32,12 +33,26 @@
     private async Task UploadFiles(InputFileChangeEventArgs e)
     {
         await GetDataFromExcel(e.File);
-        Message("Sikeres feltöltés", "A kérdések feldolgozása befejeződőtt!", ToastIntent.Success);
+        Message(failed == 0 ? "Sikeres feltöltés" : "Feltöltés hibákkal",
+            $"Mentett kérdések: {saved}" + (failed > 0 ? $", kihagyott vagy sikertelen sorok: {failed}." : "."),
+            failed == 0 ? ToastIntent.Success : ToastIntent.Warning);
         //StateHasChanged();
         IsUpload = false;
     }
+    /// <summary>
+    /// A sor kérdésének mentése a válaszaival. Régen a mentés a sorciklus után állt, így munkalaponként csak az utolsó
+    /// kérdés került be (ismeretlen munkalapnál pedig az előző lap utolsó kérdése még egyszer).
+    /// </summary>
+    async Task SaveQuestion(List<Answer> answers)
+    {
+        question.Answers = answers.ToList();   // másolat: a lista a következő sornál ürül
+        if (await service.AddQuestionAsync(question) is null) failed++;
+        else saved++;
+    }
     async Task<bool> GetDataFromExcel(IBrowserFile file)
     {
+        saved = 0;
+        failed = 0;
         ISheet sheet;
         IRow row;
         List<Answer> answers = new();
@@ -54,7 +69,7 @@
                 sheet = sheets.Current;
                 if (sheet.LastRowNum > 0) //A fejléc után van érték
                 {
-                    cellCount = sheet.GetRow(1).LastCellNum;
+                    cellCount = sheet.GetRow(1)?.LastCellNum ?? 0;
                     isOk = true;
                     k = 1;
                     switch (sheet.SheetName)
@@ -73,18 +88,22 @@
                                     {
                                         Message("Feldolgozási hiba", "Kevés mező van kitöltve!", ToastIntent.Warning);
                                         await Task.Delay(2000);
+                                        failed++;
                                         continue; //Kevesebb mint két válasz lehetőség.
                                     }
                                     #endregion
+                                    isOk = true;   // soronként: egy hibás sor ne tiltsa le a munkalap többi kérdését
                                     question = await AddQuestion(row, QuestionType.SC);
+                                    if (question is null) { failed++; continue; }
                                     if (!subjects.Any(s=>s.Name==question.Subject) ||! await sservice.Exits(question.Subject)) //A hiányzó tantárgyakat feltölti.
                                     {
                                         var resp=await sservice.AddSubjectsAsync(new Subject() { Name = question.Subject });
                                         if (resp !=null) subjects.Add(resp);
                                     }
-                                    if (question != null) //Válaszok hozzáadása mely egyedi típustól függően
+                                    //Válaszok hozzáadása mely egyedi típustól függően
                                     {
                                         answers.Clear();
+                                        k = 1;
                                         answers.Add(new Answer { QuestionId = question.Id, Text = row.GetCell(8).StringCellValue, Right = true, Sequence = k });
                                         k += 1;
                                         for (int j = 9; j < cellCount; j++)
@@ -93,6 +112,7 @@
                                             k += 1;
                                         }
                                     }
+                                    await SaveQuestion(answers);
                                 }
                             }
                             break;
@@ -111,17 +131,20 @@
                                     {
                                         Message("Feldolgozási hiba", "Kevés mező van kitöltve!", ToastIntent.Warning);
                                         await Task.Delay(2000);
+                                        failed++;
                                         continue; //Kevesebb mint két válasz lehetőség.
                                     }
                                     #endregion
                                     QuestionType type = Enum.Parse<QuestionType>(sheet.SheetName);
+                                    isOk = true;   // soronként: egy hibás sor ne tiltsa le a munkalap többi kérdését
                                     question = await AddQuestion(row, type);
+                                    if (question is null) { failed++; continue; }
                                     if (!subjects.Any(s => s.Name == question.Subject) || !await sservice.Exits(question.Subject)) //A hiányzó tantárgyakat feltölti.
                                     {
                                         var resp = await sservice.AddSubjectsAsync(new Subject() { Name = question.Subject });
                                         if (resp != null) subjects.Add(resp);
                                     }
-                                    if (question != null) //Válaszok hozzáadása mely egyedi típustól függően
+                                    //Válaszok hozzáadása mely egyedi típustól függően
                                     {
                                         answers.Clear();
                                         k = 1;
@@ -131,6 +154,7 @@
                                             k += 1;
                                         }
                                     }
+                                    await SaveQuestion(answers);
                                 }
                             }
                             break;
@@ -150,6 +174,7 @@
                                     {
                                         Message("Feldolgozási hiba", "Kevés mező van kitöltve!", ToastIntent.Warning);
                                         await Task.Delay(2000);
+                                        failed++;
                                         continue; //Kevesebb mint egy válasz lehetőség.
                                     }
                                     #endregion
@@ -157,25 +182,31 @@
                                     {
                                         Message("Feldolgozási hiba", "A kérdésnél nincs jelölve a helyettesítés helye!", ToastIntent.Warning);
                                         await Task.Delay(2000);
+                                        failed++;
                                         continue;
                                     }
                                     QuestionType type = Enum.Parse<QuestionType>(sheet.SheetName);
+                                    isOk = true;   // soronként: egy hibás sor ne tiltsa le a munkalap többi kérdését
                                     question = await AddQuestion(row, type);
+                                    if (question is null) { failed++; continue; }
                                     if (!subjects.Any(s => s.Name == question.Subject) || !await sservice.Exits(question.Subject)) //A hiányzó tantárgyakat feltölti.
                                     {
                                         var resp = await sservice.AddSubjectsAsync(new Subject() { Name = question.Subject });
                                         if (resp != null) subjects.Add(resp);
                                     }
-                                    if (question != null) //Válaszok hozzáadása mely egyedi típustól függően
+                                    //Válaszok hozzáadása mely egyedi típustól függően
                                     {
                                         answers.Clear();
                                         k = 1;
                                         for (int j = 8; j < cellCount; j++)
                                         {
-                                            answers.Add(new Answer { QuestionId = question.Id, Text = row.GetCell(j).StringCellValue, Right = true, Sequence = k });
+                                            var text = row.GetCell(j).StringCellValue;
+                                            // Nyílt kérdésnél a kiértékelés a RightAnswer-t hasonlítja (ResultService), régen üres maradt.
+                                            answers.Add(new Answer { QuestionId = question.Id, Text = text, RightAnswer = type == QuestionType.Open ? text : string.Empty, Right = true, Sequence = k });
                                             k += 1;
                                         }
                                     }
+                                    await SaveQuestion(answers);
                                 }
                             }
                             break;
@@ -193,16 +224,19 @@
                                     {
                                         Message("Feldolgozási hiba", "Kevés mező van kitöltve!", ToastIntent.Warning);
                                         await Task.Delay(2000);
+                                        failed++;
                                         continue; //Kevesebb mint két válasz lehetőség.
                                     }
                                     #endregion
+                                    isOk = true;   // soronként: egy hibás sor ne tiltsa le a munkalap többi kérdését
                                     question = await AddQuestion(row, QuestionType.Pair);
+                                    if (question is null) { failed++; continue; }
                                     if (!subjects.Any(s => s.Name == question.Subject) || !await sservice.Exits(question.Subject)) //A hiányzó tantárgyakat feltölti.
                                     {
                                         var resp = await sservice.AddSubjectsAsync(new Subject() { Name = question.Subject });
                                         if (resp != null) subjects.Add(resp);
                                     }
-                                    if (question != null) //Válaszok hozzáadása mely egyedi típustól függően
+                                    //Válaszok hozzáadása mely egyedi típustól függően
                                     {
                                         answers.Clear();
                                         k = 1;
@@ -213,18 +247,13 @@
                                             k += 1;
                                         }
                                     }
+                                    await SaveQuestion(answers);
                                 }
                             }
                             break;
                         default:
                             Message("Feldolgozási hiba", $"Ajaj ezt a típust nem ismerem: {sheet.SheetName}. Esetleg szólj a fejlesztőknek, hogy szeretnél ilyet!", ToastIntent.Warning);
                             break;
-                    }
-                    question.Answers = answers; //Ide áthelyezhető a foreach answer ha kell.
-                    var q = await service.AddQuestionAsync(question);
-                    if (q == null)
-                    {
-                        return false;
                     }
                 }
             }

@@ -1,0 +1,121 @@
+@page "/teacher/kritikus"
+@using TeszterLibrary.ViewModel
+@inject MathService mService
+@inject IToastService toastService
+@inject NavigationManager NavigationManager
+
+@* Elakadt tanulók: szabályalapú jelzések a matek gyakorlóból és a gyakorló tesztekből. Ugyanez a lista megy
+   (álnévvel) a mesterséges intelligenciának az MCP-n; itt a név és az álnév együtt látszik. *@
+
+<PageHeader Title="Elakadt tanulók" Description="Akik többször visszaesnek a matek gyakorlóban, a segítség után is elakadnak, vagy nagyon gyengén írják a gyakorló teszteket. A mesterséges intelligencia jelentésében a tanulók álnévvel (pl. T-4F2A9C) szerepelnek: itt láthatod, ki kicsoda." />
+
+<FluentCard Class="section">
+    <div class="filters">
+        @if (classes is not null)
+        {
+            <FluentSelect TOption="LeaderboardClassView" TValue="string" Items="classes" Label="Csoport" Width="260px"
+                          OptionText="@(c => c?.Name ?? string.Empty)" OptionValue="@(c => c?.Id)"
+                          Value="@classId" ValueChanged="@((string? id) => { classId = id; return Load(); })" Placeholder="Összes csoport" />
+        }
+        <FluentSelect TOption="int" TValue="int" Items="dayOptions" Label="Időszak" Width="160px"
+                      OptionText="@(d => $"elmúlt {d} nap")" OptionValue="@(d => d)"
+                      Value="@days" ValueChanged="@((int d) => { days = d; return Load(); })" />
+        <FluentTextInput Label="Álnév keresése" Placeholder="T-..." @bind-Value="pseudonym" />
+        <FluentButton Appearance="ButtonAppearance.Outline" OnClick="Resolve" Disabled="string.IsNullOrWhiteSpace(pseudonym)">Ki ez?</FluentButton>
+        @if (resolved is not null)
+        {
+            <span class="resolved"><strong>@resolved.Pseudonym</strong> = @resolved.Name</span>
+        }
+    </div>
+</FluentCard>
+
+@if (loading)
+{
+    <p>Betöltés...</p>
+}
+else if (report is not null)
+{
+    @foreach (var c in report.Classes)
+    {
+        <FluentCard Class="section">
+            <h4>@c.ClassName <span class="hint">(@c.StudentCount tanuló, @report.From.ToString("yyyy.MM.dd.") – @report.To.ToString("yyyy.MM.dd."))</span></h4>
+            @if (c.Students.Count == 0)
+            {
+                <p>Nincs elakadt tanuló ebben az időszakban.</p>
+            }
+            else
+            {
+                <table class="students">
+                    <thead><tr><th>Tanuló</th><th>Álnév</th><th>Állapot</th><th>Jelzések</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var s in c.Students)
+                        {
+                            <tr>
+                                <td>@s.Name</td>
+                                <td><code>@s.Pseudonym</code></td>
+                                <td><span class="level l@(s.Severity)">@SeverityText(s.Severity)</span></td>
+                                <td>
+                                    <ul class="signals">
+                                        @foreach (var x in s.Signals)
+                                        {
+                                            <li class="s@(x.Severity)"><strong>@KindText(x.Kind)</strong> · @x.Topic – @x.Detail</li>
+                                        }
+                                    </ul>
+                                </td>
+                                <td><FluentButton Appearance="ButtonAppearance.Subtle" OnClick="() => Open(s)">Eredmények</FluentButton></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </FluentCard>
+    }
+}
+
+@code {
+    private List<LeaderboardClassView>? classes;
+    private StruggleReportView? report;
+    private StruggleStudentView? resolved;
+    private string? classId;
+    private string? pseudonym;
+    private int days = 14;
+    private bool loading;
+    private static readonly List<int> dayOptions = [7, 14, 30, 60];
+
+    protected override async Task OnInitializedAsync()
+    {
+        classes = await mService.GetLeaderboardClasses() ?? new();
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        loading = true;
+        report = await mService.GetStruggleReport(classId, days);
+        loading = false;
+        if (report is null) toastService.ShowError("A jelentés most nem érhető el.");
+    }
+
+    private async Task Resolve()
+    {
+        if (string.IsNullOrWhiteSpace(pseudonym)) return;
+        resolved = await mService.ResolvePseudonym(pseudonym);
+        if (resolved is null) toastService.ShowWarning("Nincs ilyen álnevű tanuló a csoportjaidban.");
+    }
+
+    private void Open(StruggleStudentView s)
+        => NavigationManager.NavigateTo($"/StudentResult/{s.StudentId}/{Uri.EscapeDataString(s.Name)}");
+
+    private static string SeverityText(byte severity) => severity == 2 ? "Kritikus" : "Figyelem";
+
+    private static string KindText(string kind) => kind switch
+    {
+        "RepeatedBack" => "Ismételt visszaesés",
+        "FailsAfterHelp" => "Segítség után is elakad",
+        "Abandoned" => "Félbehagyás",
+        "LowAccuracy" => "Sok hiba",
+        "LowPracticeTest" => "Gyenge gyakorló teszt",
+        "NoImprovement" => "Nem javul",
+        _ => kind,
+    };
+}

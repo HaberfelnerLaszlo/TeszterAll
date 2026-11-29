@@ -73,6 +73,17 @@ namespace TeszterLibrary.Model
         /// A kérdés összes segítője (kérdés szintű: AnswerId üres; részfeladathoz kötött: AnswerId kitöltve).
         /// </summary>
         public List<AnswerHelper> Helpers { get; set; } = new();
+        /// <summary>
+        /// Jóváhagyott vagy piszkozat (pl. a mesterséges intelligencia az MCP-n át készítette). Piszkozat nem tehető tesztbe;
+        /// a szerver a módosításkor megtartja, jóváhagyni csak a QuestionServices.ApproveAsync tud.
+        /// </summary>
+        public QuestionStatus Status { get; set; } = QuestionStatus.Approved;
+        /// <summary>Eredet: üres = kézzel/importtal, „ai” = mesterséges intelligencia (MCP).</summary>
+        public string Origin { get; set; } = String.Empty;
+        [NotMapped]
+        public bool IsDraft => Status == QuestionStatus.Draft;
 	}
 	public enum QuestionType {All,SC,MC,TF,Open,Seq,Pair,Comp,Komp }
+	/// <summary>A kérdés állapota (a szerver Data.QuestionStatus-ával egyezik).</summary>
+	public enum QuestionStatus : byte { Approved = 0, Draft = 1 }
 }

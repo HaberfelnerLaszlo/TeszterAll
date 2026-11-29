@@ -36,6 +36,13 @@ namespace TeszterLibrary.Services
 			if (list == null) { Error = _service.ErrorMessage; return default; }
 			return list.Where(q => q.CreatedBy == UserId).ToList();
 		}
+		/// <summary>Piszkozat kérdés jóváhagyása (csak a saját kérdés); utána tesztbe tehető.</summary>
+		public async Task<bool> ApproveAsync(Guid id)
+		{
+			var ok = await _service.PutEmpty($"Question/{id}/Approve");
+			if (!ok) Error = _service.ErrorMessage;
+			return ok;
+		}
 		public async Task<List<Question>> SearchQuestion(string search)
 		{
 			var list = await _service.Get<List<Question>>("Question");
