@@ -1,7 +1,7 @@
 ﻿@inject IDialogService DialogService
 @inject QuestionServices QuestionService
 @inject IToastService ToastService
-<FluentDataGrid Id="questiongrid" Items=@FilteredItems?.AsQueryable() Pagination="pagination" GridTemplateColumns="1fr 0.8fr 2.4fr 0.2fr 0.6fr 0.6fr 1fr" TGridItem=QuestionListView ResizableColumns=true>
+<FluentDataGrid Id="questiongrid" Items=@FilteredItems?.AsQueryable() Pagination="pagination" GridTemplateColumns="1fr 0.8fr 2.2fr 0.2fr 0.6fr 0.6fr 1.2fr" TGridItem=QuestionListView ResizableColumns=true>
     <TemplateColumn Title="Tantárgy" Sortable="true" Align=DataGridCellAlignment.Center>
         <ColumnOptions>
             <div class="search-box">
@@ -29,15 +29,23 @@
             </div>
         </ColumnOptions>
         <ChildContent>
-            @if (context.IsDraft)
-            {
-                <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="@(context.Origin == "ai" ? "Piszkozat (AI)" : "Piszkozat")" Title="Jóváhagyásig nem tehető tesztbe" />
-            }
-            @if (PendingHelpers(context) is > 0 and var pending)
-            {
-                <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Informative" Content="@($"{pending} segítség-javaslat")" Title="Jóváhagyásig a tanulók nem látják" />
-            }
-            @SafeHtml.Markup(context.Text)
+            @* Jelvények és szöveg egy sorban: a jelvény nem tolhatja ki a szöveget a sorból (a szöveg rövidül). *@
+            <div class="q-cell">
+                @if (context.IsDraft || PendingHelpers(context) > 0)
+                {
+                    <span class="q-badges">
+                        @if (context.IsDraft)
+                        {
+                            <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="@(context.Origin == "ai" ? "AI piszkozat" : "Piszkozat")" Title="Piszkozat: jóváhagyásig nem tehető tesztbe" />
+                        }
+                        @if (PendingHelpers(context) is > 0 and var pending)
+                        {
+                            <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Informative" Content="@($"{pending} javaslat")" Title="@($"{pending} segítség-javaslat: jóváhagyásig a tanulók nem látják")" />
+                        }
+                    </span>
+                }
+                <span class="q-text">@SafeHtml.Markup(context.Text)</span>
+            </div>
         </ChildContent>
     </TemplateColumn>
     <TemplateColumn Sortable="true" Align="DataGridCellAlignment.Center">
@@ -86,11 +94,15 @@
         {
             <FluentButton Title="Segítség-javaslatok jóváhagyása (utána a tanulók is kérhetik)" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Lightbulb())" OnClick="@(() => ApproveHelpersAsync(context))" />
         }
+        @* Piszkozatot nem lehet tesztbe tenni, ezért ott a „Teszthez add” helyén a jóváhagyás áll (a gombok kiférnek). *@
         @if (context.IsDraft)
         {
-            <FluentButton Title="Jóváhagyás (utána tesztbe tehető)" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Checkmark())" OnClick="@(() => ApproveAsync(context))" />
+            <FluentButton Title="Kérdés jóváhagyása (utána tesztbe tehető)" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Checkmark())" OnClick="@(() => ApproveAsync(context))" />
         }
-        <FluentButton Title="Teszthez add" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Add())" OnClick="@(() => Add(context))" Disabled="context.SelectedTest || context.IsDraft"/>
+        else
+        {
+            <FluentButton Title="Teszthez add" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Add())" OnClick="@(() => Add(context))" Disabled="context.SelectedTest"/>
+        }
     </TemplateColumn>
 </FluentDataGrid>
 <FluentPaginator State="@pagination" />

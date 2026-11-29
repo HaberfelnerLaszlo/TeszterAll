@@ -1,0 +1,26 @@
+.q-cell {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.q-badges {
+    display: inline-flex;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.q-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* A kérdés szövege HTML (pl. <p>): a sorban egy sorként jelenjen meg. */
+.q-text ::deep * {
+    display: inline;
+    margin: 0;
+}
