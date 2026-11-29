@@ -1,4 +1,4 @@
-using ApexCharts;
+﻿using ApexCharts;
 
 using Blazored.TextEditor;
 
@@ -29,7 +29,12 @@ builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
     .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"))
     .EnableTokenAcquisitionToCallDownstreamApi(AuthSetup.InitialScopes(builder.Configuration))
     .AddMicrosoftGraph(builder.Configuration.GetSection("MicrosoftGraph"))
-    .AddInMemoryTokenCaches();   // egy példányon fut; több példánynál elosztott gyorsítótár kell
+    .AddDistributedTokenCaches();
+// A token-gyorsítótár fájlban, titkosítva (App_Data/tokencache): a web újraindítása után is megvan a bejelentkezett
+// felhasználó tokenje. Régen memóriában volt, így újraindításkor a süti élt, de minden API-hívás "user_null"-lal elhasalt.
+builder.Services.AddFileTokenCacheStore(builder.Configuration, builder.Environment);
+// Ha mégsincs token (lejárt, törölték a gyorsítótárat), az API-kliensek egy helyen indítják az újrabejelentkezést.
+builder.Services.AddScoped<IApiAuthenticationChallenge, ConsentHandlerChallenge>();
 builder.Services.AddExceptionHandler<MsalUiRequiredExceptionHandler>();   // az UseExceptionHandler előbb ezt kérdezi, utána az /Error jön
 // FIGYELEM: NE kapcsold be a FallbackPolicy-t (options.FallbackPolicy = options.DefaultPolicy)!
 // Akkor a Blazor-infrastruktúra (_framework/blazor.web.js, _blazor hub) is belépést kérne, és a

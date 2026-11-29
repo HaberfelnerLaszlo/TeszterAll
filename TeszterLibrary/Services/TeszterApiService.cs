@@ -32,8 +32,9 @@ namespace TeszterLibrary.Services
             IHttpClientFactory httpClientFactory,
             IAuthorizationHeaderProvider authorizationHeaderProvider,
             IConfiguration configuration,
-            ILogger<TeszterApiService> logger)
-            : base(httpClientFactory.CreateClient(HttpClientName), logger)
+            ILogger<TeszterApiService> logger,
+            IApiAuthenticationChallenge? challenge = null)
+            : base(httpClientFactory.CreateClient(HttpClientName), logger, challenge)
         {
             _authorizationHeaderProvider = authorizationHeaderProvider
                 ?? throw new ArgumentNullException(nameof(authorizationHeaderProvider));

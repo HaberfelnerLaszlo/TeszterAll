@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http.Extensions;
-using Microsoft.Identity.Client;
+using TeszterLibrary.Services;
 
 namespace TeszterWeb.Services
 {
@@ -23,17 +23,7 @@ namespace TeszterWeb.Services
         }
 
         /// <summary>Igaz, ha a kivétel (vagy a belső kivételei) szerint a felhasználónak újra be kell jelentkeznie.</summary>
-        public static bool RequiresInteraction(Exception? exception)
-        {
-            for (var e = exception; e is not null; e = e.InnerException)
-            {
-                if (e is MsalUiRequiredException)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
+        public static bool RequiresInteraction(Exception? exception) => AuthenticationChallenge.IsRequired(exception);
     }
 
     /// <summary>
