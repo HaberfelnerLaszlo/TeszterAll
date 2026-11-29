@@ -25,7 +25,7 @@
             {
                 <FluentText Block="true">Egészítsd ki a szöveget!</FluentText>
             }
-            else
+            else if (actualq.QuestionType != QuestionType.Komp)   @* komplexnél a feladatszöveg a részfeladatok mellett látszik *@
             {
                 <FluentText As="TextTag.Paragraph" Size="TextSize.Size400" Weight="TextWeight.Semibold">@SafeHtml.Markup(actualq.QuestionText)</FluentText>
             }
@@ -157,10 +157,15 @@ else
                 {
                     var actualA = actualQ.Answers!.First(a => a.AnswerId == tqa.AnswerId);
                     actualA.Result = tqa.Result;
+                    if (actualQ.QuestionType == QuestionType.Komp)
+                    {
+                        // Komplexnél a tárolt szöveg a tanuló válasza; a részfeladat szövege a kérdésből marad.
+                        actualA.AnswerText = tqa.Text ?? string.Empty;
+                        return;
+                    }
                     actualA.Sequence = tqa.Sequence;
                     actualA.Sign = tqa.Sign;
                     actualA.Text = tqa.Text?? string.Empty;
-                   ;
                 });
             }
         }

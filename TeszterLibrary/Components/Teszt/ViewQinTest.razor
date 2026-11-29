@@ -28,7 +28,7 @@
                         {
                             <FluentText Size="TextSize.Size500" Weight="TextWeight.Semibold">Egészítsd ki a szöveget!</FluentText>
                         }
-                        else
+                        else if (actualq.QuestionType != QuestionType.Komp)   @* komplexnél a feladatszöveg a részfeladatok mellett látszik *@
                         {
                             <div class="quiz__question-text">@SafeHtml.Markup(actualq.QuestionText)</div>
                         }
