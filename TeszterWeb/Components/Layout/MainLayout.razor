@@ -3,6 +3,7 @@
 @inject IToastService toastService
 @inject TeszterApiService apiService
 @inject GlobalData data
+@inject IJSRuntime JS
 <FluentLayout>
     <FluentLayoutItem Area="LayoutArea.Header">
         <div class="app-header">
@@ -21,8 +22,8 @@
             <LoginDisplay />
         </div>
     </FluentLayoutItem>
-    <FluentLayoutItem Area="LayoutArea.Navigation" Width="260px">
-        <NavMenu />
+    <FluentLayoutItem Area="LayoutArea.Navigation" Width="@(navCollapsed ? "64px" : "260px")" Class="app-nav">
+        <NavMenu Collapsed="navCollapsed" OnToggle="ToggleNavAsync" />
     </FluentLayoutItem>
     <FluentLayoutItem Area="LayoutArea.Content">
         <main class="content">
@@ -60,6 +61,33 @@
             // Show the message in a toast notification
             toastService?.ShowError(e.Message);
     }
+    // Összecsukott (csak ikonos) menü; a választást a böngésző megjegyzi.
+    private const string NavCollapsedKey = "teszter.navCollapsed";
+    private bool navCollapsed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                navCollapsed = await JS.InvokeAsync<string?>("localStorage.getItem", NavCollapsedKey) == "1";
+                if (navCollapsed) StateHasChanged();
+            }
+            catch (JSException) { /* tiltott localStorage: marad a kinyitott menü */ }
+        }
+    }
+
+    private async Task ToggleNavAsync()
+    {
+        navCollapsed = !navCollapsed;
+        try
+        {
+            await JS.InvokeVoidAsync("localStorage.setItem", NavCollapsedKey, navCollapsed ? "1" : "0");
+        }
+        catch (JSException) { }
+    }
+
     // A fejléc címe kövesse az oldalak által beállított GlobalData.Title-t.
     protected override void OnInitialized() => data.TitleChanged += OnTitleChanged;
 

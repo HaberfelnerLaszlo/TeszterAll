@@ -1,52 +1,158 @@
-@rendermode InteractiveServer
-@using Microsoft.Identity.Web
+﻿@using Microsoft.Identity.Web
 
-@* Csoportosított főmenü. A kezdőlap csempéi ugyanezt a szerkezetet követik (Home.razor). *@
-<nav aria-label="Teszter menü">
-    <FluentNav Width="260px" UseIcons="true">
-        <FluentNavItem Href="/home" Match="NavLinkMatch.All" IconRest="@(new Icons.Regular.Size20.Home())" IconActive="@(new Icons.Filled.Size20.Home())">Kezdőlap</FluentNavItem>
+@* Csoportosított főmenü. A kezdőlap csempéi ugyanezt a szerkezetet követik (Home.razor).
+   Asztali nézetben összecsukható: összecsukva csak az ikonok látszanak (rámutatva a nevük).
+   Mindkét nézet renderelődik, a CSS dönt: mobilon (hamburger-fiók) mindig a teljes menü látszik. *@
+<nav aria-label="Teszter menü" class="nav-shell @(Collapsed ? "is-collapsed" : null)">
+    <div class="nav-toggle">
+        @if (Collapsed)
+        {
+            @* Csak ikonos gombnál az ikon a gomb tartalma (az IconStart „start” slotját az icon-only mód elrejti). *@
+            <FluentButton Appearance="ButtonAppearance.Subtle" IconOnly="true" Title="Menü kinyitása" aria-label="Menü kinyitása" aria-expanded="false" OnClick="OnToggle">
+                <FluentIcon Value="@(new Icons.Regular.Size20.PanelLeftExpand())" />
+            </FluentButton>
+        }
+        else
+        {
+            <FluentButton Appearance="ButtonAppearance.Subtle" IconStart="@(new Icons.Regular.Size20.PanelLeftContract())" Title="Menü összecsukása" aria-label="Menü összecsukása" aria-expanded="true" OnClick="OnToggle">
+                <span class="nav-toggle__label">Összecsukás</span>
+            </FluentButton>
+        }
+    </div>
 
-        <AuthorizeView Roles="Teacher">
-            <FluentNavCategory Title="Tesztek" IconRest="@(new Icons.Regular.Size20.DocumentBulletList())" Expanded="true">
-                <FluentNavItem Href="/newtest_w" IconRest="@(new Icons.Regular.Size20.DocumentAdd())">Új teszt</FluentNavItem>
-                <FluentNavItem Href="/draft" IconRest="@(new Icons.Regular.Size20.DocumentEdit())">Piszkozatok</FluentNavItem>
-                <FluentNavItem Href="/active" IconRest="@(new Icons.Regular.Size20.DocumentQueue())">Aktív tesztek</FluentNavItem>
-                <FluentNavItem Href="/closed" IconRest="@(new Icons.Regular.Size20.DocumentCheckmark())">Befejezett tesztek</FluentNavItem>
-                <FluentNavItem Href="@QuestionHref(context)" IconRest="@(new Icons.Regular.Size20.BookQuestionMark())">Kérdésbank</FluentNavItem>
-                <FluentNavItem Href="/subject" IconRest="@(new Icons.Regular.Size20.Library())">Tantárgyak</FluentNavItem>
-            </FluentNavCategory>
-            <FluentNavCategory Title="Matek gyakorlás" IconRest="@(new Icons.Regular.Size20.BookOpen())">
-                <FluentNavItem Href="/AddClassCourse" IconRest="@(new Icons.Regular.Size20.PeopleTeam())">Osztálynak</FluentNavItem>
-                <FluentNavItem Href="/AddCourse" IconRest="@(new Icons.Regular.Size20.PersonCircle())">Tanulónak</FluentNavItem>
-                <FluentNavItem Href="/teacher/class-lesson" IconRest="@(new Icons.Regular.Size20.PersonBoard())">Órai nézet</FluentNavItem>
-                <FluentNavItem Href="/ClassResult" IconRest="@(new Icons.Regular.Size20.ChartMultiple())">Eredmények</FluentNavItem>
-                <FluentNavItem Href="/teacher/jelzesek" IconRest="@(new Icons.Regular.Size20.Flag())">Jelzések</FluentNavItem>
-                <FluentNavItem Href="/TaskList" IconRest="@(new Icons.Regular.Size20.TextBulletListSquareEdit())">Témák szerkesztése</FluentNavItem>
-            </FluentNavCategory>
-            <FluentNavCategory Title="Pontok és feladatok" IconRest="@(new Icons.Regular.Size20.Trophy())">
-                <FluentNavItem Href="/feladat/tanulokpont" IconRest="@(new Icons.Regular.Size20.Trophy())">Tanulók pontjai</FluentNavItem>
-                <FluentNavItem Href="/feladat/upload" IconRest="@(new Icons.Regular.Size20.ArrowUpload())">Feladat feltöltése</FluentNavItem>
-                <FluentNavItem Href="/teacher/add-assignment" IconRest="@(new Icons.Regular.Size20.ClipboardTaskListLtr())">Feladat kiadása</FluentNavItem>
-            </FluentNavCategory>
-            <FluentNavSectionHeader Title="Adminisztráció" />
-            <FluentNavItem Href="/usermanagment" IconRest="@(new Icons.Regular.Size20.PeopleSettings())">Felhasználók</FluentNavItem>
-        </AuthorizeView>
 
-        <AuthorizeView Roles="Student">
-            <FluentNavSectionHeader Title="Tesztek" />
-            <FluentNavItem Href="/studentTests" IconRest="@(new Icons.Regular.Size20.ClipboardTaskListLtr())">Tesztjeim</FluentNavItem>
-            <FluentNavItem Href="/student/testsResult" IconRest="@(new Icons.Regular.Size20.DataBarVertical())">Eredményeim</FluentNavItem>
-            <FluentNavSectionHeader Title="Gyakorlás" />
-            <FluentNavItem Href="/student/Math" IconRest="@(new Icons.Regular.Size20.BookOpen())">Matematika gyakorló</FluentNavItem>
-        </AuthorizeView>
-    </FluentNav>
+        @* ===== Teljes menü ===== *@
+        <div class="nav-full">
+            <FluentNav Width="100%" UseIcons="true">
+                @foreach (var group in groups)
+                {
+                    if (group.Title is null)
+                    {
+                        @RenderItems(group.Items)
+                    }
+                    else if (group.Icon is not null)
+                    {
+                        <FluentNavCategory Title="@group.Title" IconRest="@group.Icon" Expanded="@group.Expanded">
+                            @RenderItems(group.Items)
+                        </FluentNavCategory>
+                    }
+                    else
+                    {
+                        <FluentNavSectionHeader Title="@group.Title" />
+                        @RenderItems(group.Items)
+                    }
+                }
+            </FluentNav>
+        </div>
+
+        @* ===== Összecsukott menü: csak ikonok ===== *@
+        <ul class="nav-rail">
+            @for (int g = 0; g < groups.Count; g++)
+            {
+                if (g > 0)
+                {
+                    <li class="nav-rail__divider" role="separator"></li>
+                }
+                @foreach (var item in groups[g].Items)
+                {
+                    var label = groups[g].Title is { } t && groups[g].Icon is not null ? $"{t}: {item.Label}" : item.Label;
+                    <li>
+                        <NavLink href="@item.Href" Match="@item.Match" class="nav-rail__item" title="@label" aria-label="@label">
+                            <FluentIcon Value="@item.Icon" />
+                        </NavLink>
+                    </li>
+                }
+            }
+        </ul>
 </nav>
 
 @code {
-    // A kérdésbank a saját kérdéseket mutatja (/Question/{azonosító}); azonosító nélkül az összeset.
-    private static string QuestionHref(AuthenticationState context)
+    /// <summary>Összecsukott (csak ikonos) nézet asztali méreten.</summary>
+    [Parameter] public bool Collapsed { get; set; }
+    [Parameter] public EventCallback OnToggle { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    // Bejelentkezés nélkül csak a Kezdőlap látszik (mint korábban), szerepkörtől függően a többi csoport.
+    private List<NavGroup> groups = [];
+
+    protected override async Task OnParametersSetAsync()
     {
-        var oid = context.User.GetObjectId();
+        var state = AuthState is null ? null : await AuthState;
+        groups = Groups(state?.User ?? new System.Security.Claims.ClaimsPrincipal());
+    }
+
+    private sealed record NavEntry(string Href, string Label, Icon Icon, NavLinkMatch Match = NavLinkMatch.Prefix);
+
+    /// <summary>Title null: csoport nélküli elemek; Icon null: szakaszfejléc; különben lenyitható kategória.</summary>
+    private sealed record NavGroup(string? Title, Icon? Icon, List<NavEntry> Items, bool Expanded = false);
+
+    private RenderFragment RenderItems(List<NavEntry> items) => __builder =>
+    {
+        foreach (var item in items)
+        {
+            <FluentNavItem Href="@item.Href" Match="@item.Match" IconRest="@item.Icon">@item.Label</FluentNavItem>
+        }
+    };
+
+    private static List<NavGroup> Groups(System.Security.Claims.ClaimsPrincipal user)
+    {
+        var groups = new List<NavGroup>
+        {
+            new(null, null, [new("/home", "Kezdőlap", new Icons.Regular.Size20.Home(), NavLinkMatch.All)]),
+        };
+
+        if (user.IsInRole("Teacher"))
+        {
+            groups.Add(new("Tesztek", new Icons.Regular.Size20.DocumentBulletList(),
+            [
+                new("/newtest_w", "Új teszt", new Icons.Regular.Size20.DocumentAdd()),
+                new("/draft", "Piszkozatok", new Icons.Regular.Size20.DocumentEdit()),
+                new("/active", "Aktív tesztek", new Icons.Regular.Size20.DocumentQueue()),
+                new("/closed", "Befejezett tesztek", new Icons.Regular.Size20.DocumentCheckmark()),
+                new(QuestionHref(user), "Kérdésbank", new Icons.Regular.Size20.BookQuestionMark()),
+                new("/subject", "Tantárgyak", new Icons.Regular.Size20.Library()),
+            ], Expanded: true));
+            groups.Add(new("Matek gyakorlás", new Icons.Regular.Size20.BookOpen(),
+            [
+                new("/AddClassCourse", "Osztálynak", new Icons.Regular.Size20.PeopleTeam()),
+                new("/AddCourse", "Tanulónak", new Icons.Regular.Size20.PersonCircle()),
+                new("/teacher/class-lesson", "Órai nézet", new Icons.Regular.Size20.PersonBoard()),
+                new("/ClassResult", "Eredmények", new Icons.Regular.Size20.ChartMultiple()),
+                new("/teacher/jelzesek", "Jelzések", new Icons.Regular.Size20.Flag()),
+                new("/TaskList", "Témák szerkesztése", new Icons.Regular.Size20.TextBulletListSquareEdit()),
+            ]));
+            groups.Add(new("Pontok és feladatok", new Icons.Regular.Size20.Trophy(),
+            [
+                new("/feladat/tanulokpont", "Tanulók pontjai", new Icons.Regular.Size20.Trophy()),
+                new("/feladat/upload", "Feladat feltöltése", new Icons.Regular.Size20.ArrowUpload()),
+                new("/teacher/add-assignment", "Feladat kiadása", new Icons.Regular.Size20.ClipboardTaskListLtr()),
+            ]));
+            groups.Add(new("Adminisztráció", null,
+            [
+                new("/usermanagment", "Felhasználók", new Icons.Regular.Size20.PeopleSettings()),
+            ]));
+        }
+
+        if (user.IsInRole("Student"))
+        {
+            groups.Add(new("Tesztek", null,
+            [
+                new("/studentTests", "Tesztjeim", new Icons.Regular.Size20.ClipboardTaskListLtr()),
+                new("/student/testsResult", "Eredményeim", new Icons.Regular.Size20.DataBarVertical()),
+            ]));
+            groups.Add(new("Gyakorlás", null,
+            [
+                new("/student/Math", "Matematika gyakorló", new Icons.Regular.Size20.BookOpen()),
+            ]));
+        }
+
+        return groups;
+    }
+
+    // A kérdésbank a saját kérdéseket mutatja (/Question/{azonosító}); azonosító nélkül az összeset.
+    private static string QuestionHref(System.Security.Claims.ClaimsPrincipal user)
+    {
+        var oid = user.GetObjectId();
         return string.IsNullOrEmpty(oid) ? "/Question" : $"/Question/{oid}";
     }
 }
