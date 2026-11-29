@@ -18,7 +18,9 @@
         </span>
     </ToolbarContent>
     <EditorContent>
-        @SafeHtml.Markup(htmlContent)
+        @* Csak a kezdő tartalom: ezt a részt a Quill átrendezi, ezért később nem rajzoljuk újra (a frissítés
+           LoadHTMLContent-tel megy). Régen mentéskor újrarajzolódott, és a Blazor "removeChild" hibával leállt. *@
+        @SafeHtml.Markup(initialHtml)
     </EditorContent>
   </BlazoredTextEditor>
 </div>
@@ -33,15 +35,19 @@
     [Parameter] public EventCallback<bool> DirtyChanged { get; set; }
     private BlazoredTextEditor textEditor=new();
     private string htmlContent=string.Empty;
+    private string initialHtml = string.Empty;   // a szerkesztő kezdő tartalma, egyszer rajzolódik ki
     private string wrapperId = $"rte-{Guid.NewGuid():N}";
     private DotNetObjectReference<RichTextEditorWithImage>? dotNetRef;
     private bool isDirty = false;
+    protected override void OnInitialized()
+    {
+        initialHtml = Context ?? string.Empty;
+        htmlContent = initialHtml;
+    }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
-            htmlContent = Context;
-            StateHasChanged();
             //await this.textEditor.LoadHTMLContent(htmlContent);
             // dotNetRef = DotNetObjectReference.Create(this);
             // await JSRuntime.InvokeVoidAsync("rteInterop.registerChangeHandler", wrapperId, dotNetRef);

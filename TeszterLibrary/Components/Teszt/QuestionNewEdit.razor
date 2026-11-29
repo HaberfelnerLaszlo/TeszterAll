@@ -181,15 +181,6 @@
 
     int k = 1; //Kiegészító feladatnál hányadik beszúrás kerül be.
 
-    protected override Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            newAnswers.Add(new Answer() { Sequence = 1 });
-            newAnswers.Add(new Answer() { Sequence = 2 });
-        }
-        return base.OnAfterRenderAsync(firstRender);
-    }
     protected override void OnParametersSet()
     {
         if (!New)
@@ -204,7 +195,15 @@
         if (ReferenceEquals(newQuestion, loadedFrom)) return;
         loadedFrom = newQuestion;
         helpers = (newQuestion.Helpers ?? new()).ToList();
-        if (newQuestion.Answers != null)
+        if (newQuestion.Answers is null || newQuestion.Answers.Count == 0)
+        {
+            // Új kérdés: két üres válasz a kitöltéshez. Régen az első kirajzolás után minden kérdéshez hozzáadódott,
+            // így szerkesztéskor két üres válasz is elment, és a szerver (kötelező válaszszöveg) 400-zal elutasította.
+            newAnswers.Clear();
+            newAnswers.Add(new Answer() { Sequence = 1 });
+            newAnswers.Add(new Answer() { Sequence = 2 });
+        }
+        else
         {
             newAnswers.Clear();
             foreach (var item in newQuestion.Answers)

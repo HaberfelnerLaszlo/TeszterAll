@@ -75,6 +75,7 @@ namespace TeszterLibrary.Services
 			try
 			{
 				var q =await _service.Put($"Question/{question.Id}",question);
+				if (q is null) Error = _service.ErrorMessage;
 				return q;
 			}
 			catch (Exception)
