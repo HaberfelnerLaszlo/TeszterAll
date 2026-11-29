@@ -264,6 +264,20 @@
             newAnswers[i].Sequence = i + 1;
         }
     }
+    /// <summary>
+    /// A mentendő válaszok. Nyílt kérdésnél a szerkesztő a Text mezőt mutatja, a kiértékelés viszont a RightAnswer-t
+    /// hasonlítja (TeszterData ResultService), ezért az elvárt választ oda is beírjuk. Régen üres maradt, így egyetlen
+    /// nyílt kérdés sem értékelődött automatikusan.
+    /// </summary>
+    public static List<Answer> PrepareAnswers(QuestionType type, IEnumerable<Answer> answers)
+    {
+        var result = answers.ToList();
+        if (type == QuestionType.Open)
+        {
+            foreach (var a in result) a.RightAnswer = a.Text?.Trim() ?? string.Empty;
+        }
+        return result;
+    }
     private async Task SaveQuestion()
     {
         if (newQuestion.QType == 0)
@@ -284,7 +298,7 @@
         var valasz = IsValidAnswer(newQuestion.QType);
         if (string.IsNullOrEmpty(valasz))
         {
-            newQuestion.Answers = newAnswers.ToList();
+            newQuestion.Answers = PrepareAnswers(newQuestion.QType, newAnswers);
             newQuestion.Helpers = helpers.ToList();
             await Save.InvokeAsync(newQuestion);
             return;

@@ -62,5 +62,17 @@ namespace TeszterTests.Components
 
 			Assert.Equal([1, 2], cut.Instance.newAnswers.Select(a => a.Sequence));
 		}
+
+		[Fact]
+		public void Open_answer_is_also_saved_as_the_expected_answer()
+		{
+			// A kiértékelés a RightAnswer-t hasonlítja; a szerkesztő csak a Text mezőt mutatja.
+			var open = QuestionNewEdit.PrepareAnswers(QuestionType.Open, [new Answer { Sequence = 1, Text = " 42 " }]);
+			Assert.Equal("42", Assert.Single(open).RightAnswer);
+
+			// Más típusnál a RightAnswer nem változik.
+			var sc = QuestionNewEdit.PrepareAnswers(QuestionType.SC, [new Answer { Text = "a", Right = true }, new Answer { Text = "b" }]);
+			Assert.All(sc, a => Assert.Equal(string.Empty, a.RightAnswer));
+		}
 	}
 }
