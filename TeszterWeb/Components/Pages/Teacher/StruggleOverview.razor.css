@@ -66,3 +66,7 @@
 .signals li.s2 {
     border-left-color: var(--colorPaletteRedBorder2);
 }
+
+.quiet {
+    margin: 4px 0;
+}

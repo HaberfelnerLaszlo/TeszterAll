@@ -45,7 +45,9 @@ namespace TeszterTests.Components
 					 {"classId":"7a","className":"7.a","studentCount":24,"students":[
 					  {"studentId":"a5000000-0000-0000-0000-0000000000a5","name":"Anna","pseudonym":"T-ABC234","severity":2,"signals":[
 					   {"kind":"RepeatedBack","severity":2,"topic":"Törtek összeadása","detail":"3 visszaesés ebből a témából.","taskId":7},
-					   {"kind":"LowPracticeTest","severity":1,"topic":"Törtek gyakorló","detail":"Legjobb eredmény 42% (2 próbálkozás).","testId":3}]}]}]}
+					   {"kind":"LowPracticeTest","severity":1,"topic":"Törtek gyakorló","detail":"Legjobb eredmény 42% (2 próbálkozás).","testId":3}]}]},
+					 {"classId":"7b","className":"7.b nyugodt","studentCount":20,"students":[]},
+					 {"classId":"8a","className":"8.a nyugodt","studentCount":22,"students":[]}]}
 					"""),
 				"/Struggle/Resolve/T-ABC234" => StubHttpHandler.Json(HttpStatusCode.OK,
 					"""{"studentId":"a5000000-0000-0000-0000-0000000000a5","name":"Anna","pseudonym":"T-ABC234","severity":0,"signals":[]}"""),
@@ -63,6 +65,11 @@ namespace TeszterTests.Components
 			Assert.Contains("Ismételt visszaesés", cut.Markup);
 			Assert.Contains("Gyenge gyakorló teszt", cut.Markup);
 			Assert.Contains(_http.Requests, r => r.Uri.Contains("/Struggle?days=14"));
+
+			// Összes csoport nézetben a jelzés nélküli csoportok nem foglalnak helyet, csak egy összesítő sor.
+			Assert.DoesNotContain("7.b nyugodt", cut.Markup);
+			Assert.DoesNotContain("8.a nyugodt", cut.Markup);
+			Assert.Contains("További 2 csoportban nincs elakadt tanuló.", cut.Markup);
 		}
 
 		[Fact]

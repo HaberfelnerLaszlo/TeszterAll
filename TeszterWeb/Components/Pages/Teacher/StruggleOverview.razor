@@ -35,7 +35,17 @@
 }
 else if (report is not null)
 {
-    @foreach (var c in report.Classes)
+    @* Összes csoport nézetben csak a jelzéssel rendelkező csoportok látszanak (a többi egy összesítő sorban); egy kiválasztott
+       csoport mindig látszik, akkor is, ha nincs benne jelzés. *@
+    var shown = string.IsNullOrEmpty(classId) ? report.Classes.Where(c => c.Students.Count > 0).ToList() : report.Classes;
+    var quiet = report.Classes.Count - shown.Count;
+    @if (shown.Count == 0 && quiet > 0)
+    {
+        <FluentCard Class="section">
+            <p class="quiet">Egyik csoportodban sincs elakadt tanuló ebben az időszakban (@quiet csoport, @report.From.ToString("yyyy.MM.dd.") – @report.To.ToString("yyyy.MM.dd.")).</p>
+        </FluentCard>
+    }
+    @foreach (var c in shown)
     {
         <FluentCard Class="section">
             <h4>@c.ClassName <span class="hint">(@c.StudentCount tanuló, @report.From.ToString("yyyy.MM.dd.") – @report.To.ToString("yyyy.MM.dd."))</span></h4>
@@ -69,6 +79,10 @@ else if (report is not null)
                 </table>
             }
         </FluentCard>
+    }
+    @if (shown.Count > 0 && quiet > 0)
+    {
+        <p class="hint quiet">További @quiet csoportban nincs elakadt tanuló.</p>
     }
 }
 
