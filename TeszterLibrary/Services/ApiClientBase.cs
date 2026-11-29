@@ -15,12 +15,17 @@ namespace TeszterLibrary.Services
     /// </summary>
     public abstract class ApiClientBase
     {
-        private readonly ILogger _logger;
+        /// <summary>A felhasználónak szóló üzenet, ha a tokenhez újra be kell jelentkezni.</summary>
+        public const string SignInRequiredMessage = "Lejárt a bejelentkezés, újra be kell jelentkezni.";
 
-        protected ApiClientBase(HttpClient http, ILogger logger)
+        private readonly ILogger _logger;
+        private readonly IApiAuthenticationChallenge? _challenge;
+
+        protected ApiClientBase(HttpClient http, ILogger logger, IApiAuthenticationChallenge? challenge = null)
         {
             Http = http;
             _logger = logger;
+            _challenge = challenge;
         }
 
         /// <summary>Az IHttpClientFactory-től kapott kliens. A fejlécek kérésenként készülnek, ezen soha nem állítunk állapotot.</summary>
@@ -90,9 +95,18 @@ namespace TeszterLibrary.Services
             {
                 ErrorMessage = "A szerver nem válaszolt időben.";
             }
-            catch (HttpRequestException e)
+            catch (HttpRequestException e) when (!AuthenticationChallenge.IsRequired(e))
             {
                 ErrorMessage = "Nem elérhető a szerver! Hibaüzenet: " + e.Message;
+            }
+            catch (Exception e) when (AuthenticationChallenge.IsRequired(e))
+            {
+                // Nincs token (pl. újraindítás után üres a gyorsítótár): régen ez a lenti általános ágba esett, így az oldal
+                // üres maradt vagy 500-at adott. Most egy helyen indítjuk az újrabejelentkezést. A TryChallenge dobhat
+                // (előrenderelésnél így irányít át a NavigationManager): ez szándékosan kifelé megy, nem nyeljük el.
+                _logger.LogInformation("Újra be kell jelentkezni az API-híváshoz: {Method} {Uri}", method, uri);
+                ErrorMessage = SignInRequiredMessage;
+                _challenge?.TryChallenge(e);
             }
             catch (Exception e)
             {

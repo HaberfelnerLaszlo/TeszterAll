@@ -1,4 +1,4 @@
-# TeszterTests
+﻿# TeszterTests
 
 xUnit tesztprojekt a `TeszterLibrary` és a `TeszterWeb` fontos, hibaérzékeny részeihez.
 
@@ -11,6 +11,8 @@ dotnet test TeszterTests
 | `Services/ApiClientTests` | az API-kliensek: boríték-kezelés, hibaüzenetek, tokenek elszigetelése, névtelen útvonalak | hamis `HttpMessageHandler`, valódi DI-regisztráció |
 | `Services/Images/*` | képfeltöltés: típusfelismerés tartalom alapján, méretkorlát, útvonalbejárás, XSS-tisztítás | ideiglenes mappa, kb. 90 eset |
 | `Services/LessonClockTests` | az órai nézet tanóra-időbeosztása (óra / szünet / hétvége / óra után) és az iskolai időzóna (téli-nyári időszámítás) | tiszta logika, `TimeProvider` |
+| `Security/TokenCacheTests` | a tartós (fájl alapú, titkosított) token-gyorsítótár: túléli az újraindítást, lejárat, elveszett kulcs = gyorsítótár-hiány | ideiglenes mappa, `DataProtectionProvider.Create`, `TimeProvider` |
+| `Security/ReauthenticationTests` | ha nincs token (MSAL `user_null`), az API-kliens egy helyen indítja az újrabejelentkezést (circuitben és előrenderelésnél) | valódi `AddMicrosoftIdentityConsentHandler` regisztráció |
 | `Security/PageAuthorizationTests` | minden `@page` oldal deklarálja a jogosultságát; csak az `Index` és az `Error` névtelen; mappánkénti szerepkörök | reflexió a TeszterWeb szerelvényén |
 | `Components/*` | `ViewQinTest` (időkorlát, dupla beküldés, életciklus), `CountDown` és az órai nézet (`ClassLessonHost`) | bUnit, valós idő (a teljes futás ~1 perc) |
 

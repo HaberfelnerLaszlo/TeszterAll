@@ -17,7 +17,11 @@ services:
       # A feltöltött képek (App_Data/uploads) kötetben: újratelepítéskor sem vesznek el.
       # Tulajdonos: az "app" felhasználó (UID 1654), lásd: chown -R 1654:1654.
       - teszter-uploads:/app/App_Data/uploads
+      # A felhasználók token-gyorsítótára (titkosítva): újratelepítés után sem kell újra bejelentkezni.
+      - teszter-tokencache:/app/App_Data/tokencache
 
 volumes:
   teszter-uploads:
     name: teszter-uploads   # rögzített név (a compose különben a mappanévvel előtagolná)
+  teszter-tokencache:
+    name: teszter-tokencache

@@ -22,7 +22,10 @@ namespace TeszterTests.Helpers
         public TeszterApiService Api => _api ??= _scope.ServiceProvider.GetRequiredService<TeszterApiService>();
         public FeladatApiService Feladat => _feladat ??= _scope.ServiceProvider.GetRequiredService<FeladatApiService>();
 
-        public ApiTestHost(string token = "tok", Dictionary<string, string?>? config = null)
+        /// <summary>A teszt hatókörének szolgáltatásai (pl. ActivatorUtilities-hez).</summary>
+        public IServiceProvider Services => _scope.ServiceProvider;
+
+        public ApiTestHost(string token = "tok", Dictionary<string, string?>? config = null, Action<IServiceCollection>? services = null)
         {
             var values = new Dictionary<string, string?>
             {
@@ -32,15 +35,16 @@ namespace TeszterTests.Helpers
             };
             if (config is not null) foreach (var kv in config) values[kv.Key] = kv.Value;
 
-            var services = new ServiceCollection();
-            services.AddLogging();
-            services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(values).Build());
-            services.AddTeszterApiClients();
-            services.AddHttpClient(TeszterApiService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Handler);
-            services.AddHttpClient(FeladatApiService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Handler);
-            services.AddScoped(_ => FakeAuthorizationHeaderProvider.Create(token));
+            var collection = new ServiceCollection();
+            collection.AddLogging();
+            collection.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(values).Build());
+            collection.AddTeszterApiClients();
+            collection.AddHttpClient(TeszterApiService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Handler);
+            collection.AddHttpClient(FeladatApiService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Handler);
+            collection.AddScoped(_ => FakeAuthorizationHeaderProvider.Create(token));
+            services?.Invoke(collection);
 
-            _provider = services.BuildServiceProvider();
+            _provider = collection.BuildServiceProvider();
             _scope = _provider.CreateScope();
         }
 

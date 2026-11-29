@@ -12,6 +12,9 @@ namespace TeszterTests.Helpers
     {
         public string Token { get; set; } = "token";
 
+        /// <summary>Ha meg van adva, token helyett ezt dobja (pl. üres token-gyorsítótár: MicrosoftIdentityWebChallengeUserException).</summary>
+        public Exception? Failure { get; set; }
+
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             if (targetMethod!.ReturnType == typeof(Task<string>)) return Respond();
@@ -21,6 +24,7 @@ namespace TeszterTests.Helpers
         private async Task<string> Respond()
         {
             await Task.Yield();           // valódi aszinkronitás: a párhuzamos tesztek így tényleg átlapolódnak
+            if (Failure is not null) throw Failure;
             return "Bearer " + Token;
         }
 
@@ -28,6 +32,13 @@ namespace TeszterTests.Helpers
         {
             var proxy = DispatchProxy.Create<IAuthorizationHeaderProvider, FakeAuthorizationHeaderProvider>();
             ((FakeAuthorizationHeaderProvider)(object)proxy).Token = token;
+            return proxy;
+        }
+
+        public static IAuthorizationHeaderProvider Failing(Exception failure)
+        {
+            var proxy = Create("unused");
+            ((FakeAuthorizationHeaderProvider)(object)proxy).Failure = failure;
             return proxy;
         }
     }
