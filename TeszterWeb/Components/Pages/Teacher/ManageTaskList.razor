@@ -309,6 +309,23 @@ else
                 {
                     <FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar>
                 }
+
+                @if (edit.Id != 0 && !IsPractice)
+                {
+                    <fieldset class="topicHelpers">
+                        <legend>Segítségek (visszalépés után)</legend>
+                        <p class="hint">Ha a tanuló visszalép erről a témáról, az első alkalom után megnézheti, a második után kötelezően megnézi ezeket, ebben a sorrendben. Ha nincs segítség (pl. csak számkör-bővítés), ez a lépés elmarad.</p>
+                        @if (helperDrafts is null)
+                        {
+                            <span>Betöltés...</span>
+                        }
+                        else
+                        {
+                            <HelperListEditor Helpers="helperDrafts" Title="Segítségek" Changed="@(() => helpersDirty = true)" />
+                            <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size20.Save())" Disabled="@(busy || !helpersDirty)" OnClick="SaveHelpers">Segítségek mentése</FluentButton>
+                        }
+                    </fieldset>
+                }
                 @if (samples.Count > 0)
                 {
                     <div class="samples">
@@ -465,6 +482,47 @@ else
         edit = JsonSerializer.Deserialize<TopicEditView>(JsonSerializer.Serialize(topic, Json), Json);
         LoadForms();
         samples.Clear();
+        _ = LoadHelpersAsync(topic.Id);
+    }
+
+    // ---- A téma lépcsőzetes segítségei (a kérdéssegítők szerkesztőjével; AnswerId nélkül egy csoport). ----
+    private List<AnswerHelper>? helperDrafts;
+    private bool helpersDirty;
+    private int helpersFor;
+
+    private async Task LoadHelpersAsync(int taskId)
+    {
+        helpersFor = taskId;
+        helperDrafts = null;
+        helpersDirty = false;
+        if (taskId == 0) return;
+        var helpers = await mService.GetTopicHelpers(taskId) ?? new();
+        if (helpersFor != taskId) return;   // közben másik témát választott
+        helperDrafts = helpers.Select(h => new AnswerHelper { Id = h.Id, Text = h.Text, Sequence = h.Sequence }).ToList();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SaveHelpers()
+    {
+        if (edit is null || helperDrafts is null) return;
+        busy = true;
+        try
+        {
+            var payload = helperDrafts.OrderBy(h => h.Sequence).Select(h => new TopicHelperView { Id = h.Id, Text = h.Text, Sequence = h.Sequence }).ToList();
+            var saved = await mService.SaveTopicHelpers(edit.Id, payload);
+            if (saved is null)
+            {
+                toastService.ShowError("A segítségek mentése nem sikerült.");
+                return;
+            }
+            helperDrafts = saved.Select(h => new AnswerHelper { Id = h.Id, Text = h.Text, Sequence = h.Sequence }).ToList();
+            helpersDirty = false;
+            toastService.ShowSuccess("A segítségek mentve.");
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     private void LoadForms()

@@ -46,3 +46,21 @@
     border: 1px solid var(--colorPaletteMarigoldBorder2);
     max-width: 900px;
 }
+
+/* Hibás válasz XP-levonása (2. szinttől) */
+.xpLoss {
+    display: inline-block;
+    margin-left: 12px;
+    padding: 2px 10px;
+    border-radius: 10px;
+    background: var(--colorPaletteRedBackground1);
+    color: var(--colorPaletteRedForeground1);
+    border: 1px solid var(--colorPaletteRedBorder1);
+    font-weight: 700;
+}
+
+.doubledNotice {
+    margin: 6px 0 10px 0;
+    font-weight: 600;
+    color: var(--colorNeutralForeground2);
+}

@@ -10,7 +10,18 @@ namespace TeszterLibrary.Services
 		public string ErrorMessage = string.Empty;
 
         public async Task<List<TaskList>> GetTaskList() => await _service.Get<List<TaskList>>("Math");
-		public async Task<List<Lesson>> SetLessons(List<Lesson> lessons) => await _service.Post("Math", lessons);
+		/// <param name="classId">A kiadáskori csoport (a szintpont ezzel megy a feladatapi-ra).</param>
+		public async Task<List<Lesson>> SetLessons(List<Lesson> lessons, Guid? classId = null) =>
+			await _service.Post(classId is Guid c && c != Guid.Empty ? $"Math?classId={c}" : "Math", lessons);
+		// ---- Leckesorok (láncok) ----
+		public async Task<List<ChainView>?> GetChains(Guid studentId) => await _service.Get<List<ChainView>>($"Math/Chains/{studentId}");
+		public async Task<List<ChainView>?> CloseChain(Guid studentId) => await _service.PostAs<List<ChainView>>($"Math/Chain/{studentId}/Close");
+		public async Task<List<ChainView>?> RestartChain(Guid studentId, ChainRestartRequest request) => await _service.PostAs<List<ChainView>>($"Math/Chain/{studentId}/Restart", request);
+		// ---- Témasegítségek ----
+		public async Task<List<TopicHelperView>?> GetTopicHelpers(int taskId) => await _service.Get<List<TopicHelperView>>($"Math/Topics/{taskId}/Helpers");
+		public async Task<List<TopicHelperView>?> SaveTopicHelpers(int taskId, List<TopicHelperView> helpers) => await _service.Put($"Math/Topics/{taskId}/Helpers", helpers);
+		public async Task<List<TopicHelperView>?> OpenHelper(int helperId) => await _service.PostAs<List<TopicHelperView>>($"Math/Helper/{helperId}/Open");
+		public async Task<List<TopicHelperUsageView>?> GetHelperUsage(Guid studentId) => await _service.Get<List<TopicHelperUsageView>>($"Math/HelperUsage/{studentId}");
 		public async Task<List<ClassLesson>> SetClassLessons(List<ClassLesson> lessons) => await _service.Post("Math/Class", lessons);
 		public async Task<List<HasLesson>> HasLessons(List<HasLesson> hasLessons) => await _service.Post("Math/has", hasLessons);
         public async Task<List<Lesson>> GetLessons(Guid id) => await _service.Get<List<Lesson>>($"Math/{id}");

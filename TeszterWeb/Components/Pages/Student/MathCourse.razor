@@ -32,6 +32,15 @@
 {
     <ClassLesson TaskView="taskView" Recives="recives" Send="CheckClass" IsChecked=IsChecked Next="NextClass"></ClassLesson>
 }
+@if (taskView.Helpers.Count > 0)
+{
+    <TopicHelp @key="@($"{taskView.TaskId}-{taskView.BackCount}")" Helpers="taskView.Helpers" Required="taskView.HelpRequired"
+               Waiting="WaitingForHelp" Open="mService.OpenHelper" OnContinue="AfterRequiredHelp" />
+}
+@if (taskView.IsDoubled && currentOperation is not null && currentOperation.OperationId != 0)
+{
+    <p class="doubledNotice" role="status">Ezt a témát most dupla adaggal gyakorlod: így biztosabban megy majd.</p>
+}
 @if (currentOperation is not null && currentOperation.OperationId != 0)
 {
     <MathLesson Assignment="currentOperation" Send="@Next" IsChecked="IsChecked" IsCorrect="taskRecive.IsTipp" IsFraction="taskView.IsFraction" />
@@ -39,7 +48,15 @@
     {
         <span class="xpGain">+@taskRecive.Score XP</span>
     }
+    else if (IsChecked && taskRecive.Score < 0)
+    {
+        <span class="xpLoss">@taskRecive.Score XP</span>
+    }
 
+}
+else if (WaitingForHelp)
+{
+    <h4>Nézd meg a segítséget, utána jönnek a feladatok.</h4>
 }
 else
 {<h4>@message</h4>}
@@ -58,6 +75,42 @@ else
     private Leaderboard? leaderboard;
     private List<ClassChallengeView> classChallenges = new();
     private System.Threading.Timer? challengePoll;
+    /// <summary>Kötelező segítség: amíg az elsőt meg nem nyitotta, a szerver nem ad feladatot.</summary>
+    private bool WaitingForHelp => taskView.HelpRequired && (taskView.Operations is null || taskView.Operations.Count == 0);
+
+    /// <summary>A Start válaszának megjelenítése; true, ha van feladat.</summary>
+    private bool ShowView(TaskView? view, string emptyMessage)
+    {
+        if (view is null)
+        {
+            taskView = new() { Operations = new() };
+            currentOperation = new() { OperationId = 0 };
+            message = emptyMessage;
+            return false;
+        }
+        view.Operations ??= new();
+        view.Helpers ??= new();
+        taskView = view;
+        if (view.Operations.Count > 0)
+        {
+            currentOperation = view.Operations[0];
+            return true;
+        }
+        currentOperation = new() { OperationId = 0 };
+        message = view.ChainClosed ? "A tanárod lezárta ezt a feladatsort. Hamarosan újat kapsz!" : emptyMessage;
+        return false;
+    }
+
+    /// <summary>A kötelező segítség megnézése után a feladatok.</summary>
+    private async Task AfterRequiredHelp()
+    {
+        if (ShowView(await mService.Start(UserId), "Nincs kiadva újabb feladat számodra."))
+        {
+            time = 0;
+            timer.Start();
+        }
+        StateHasChanged();
+    }
 
     /// <summary>A csoport élő osztály-kihívásai (értesítő sáv); 10 mp-enként frissül.</summary>
     private async Task PollClassChallenges()
@@ -135,20 +188,12 @@ else
             await RefreshProgress();
             await PollClassChallenges();
             challengePoll = new System.Threading.Timer(_ => InvokeAsync(PollClassChallenges), null, 10000, 10000);
-            var first = await mService.Start(UserId);
-            if (first is not null && first.Operations.Count > 0)
+            if (ShowView(await mService.Start(UserId), "Nincs kiadva újabb feladat számodra."))
             {
-                taskView = first;
-                currentOperation = taskView.Operations[0];
-                StateHasChanged();
                 time = 0;
                 timer.Start();
             }
-            else
-            {
-                message = "Nincs kiadva újabb feladat számodra.";
-                StateHasChanged();
-            }
+            StateHasChanged();
         }
     }
     private async Task Next(OperationView operation)
@@ -161,20 +206,17 @@ else
             // A szerver csak a neki kiadott, még megválaszolatlan feladatra fogad választ (pl. egy másik lapon már
             // továbbléptél, vagy frissítés volt): friss feladatsort kérünk, hogy ne ragadjon be ugyanarra.
             toastService.ShowWarning("Ezt a feladatot már nem lehet beküldeni, új feladatot kapsz.");
-            var fresh = await mService.Start(UserId);
-            if (fresh is not null && fresh.Operations.Count > 0)
+            if (ShowView(await mService.Start(UserId), "Nincs kiadva újabb feladat számodra."))
             {
-                taskView = fresh;
-                currentOperation = taskView.Operations[0];
+                time = 0;
+                timer.Start();
             }
-            time = 0;
-            timer.Start();
             return;
         }
         taskRecive = response;
         IsChecked = true;
         StateHasChanged();
-        if (taskRecive.Step > 0 || taskRecive.Score > 0)
+        if (taskRecive.Step > 0 || taskRecive.Score != 0)
         {
             await RefreshProgress();
             if (leaderboard is not null) await leaderboard.RefreshAsync();
@@ -185,15 +227,9 @@ else
         // (lépés nélkül ugyanazt a leckét folytatva). Régen üres listánál Operations[0] miatt összeomlott.
         if (taskRecive.Step > 0 || taskView.Operations.Count == 0)
         {
-            var next = await mService.Start(UserId);
-            if (next is null || next.Operations.Count == 0)
-            {
-                currentOperation = new() { OperationId = 0 };
-                message = "Nagyon ügyes voltál, végeztél az összes feladattal!";
-                IsChecked = false;
-                return;
-            }
-            taskView = next;
+            bool hasTasks = ShowView(await mService.Start(UserId), "Nagyon ügyes voltál, végeztél az összes feladattal!");
+            IsChecked = false;
+            if (!hasTasks) return;   // kötelező segítség vagy nincs több feladat
         }
         currentOperation = taskView.Operations[0];
         time = 0;
