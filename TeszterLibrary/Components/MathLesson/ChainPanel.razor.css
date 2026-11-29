@@ -1,0 +1,29 @@
+.chainPanel__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.chainPanel__list {
+    margin: 8px 0;
+    padding-left: 1.2em;
+}
+
+.chainPanel__list li.closed {
+    color: var(--colorNeutralForeground3);
+}
+
+.chainPanel__actions,
+.chainPanel__restart {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.chainPanel__restart > :first-child {
+    flex-basis: 100%;
+}

@@ -42,6 +42,8 @@
                     {
                         <FluentBadge Appearance="BadgeAppearance.Outline" Color="BadgeColor.Subtle" IconStart="@(new Icons.Regular.Size16.Dismiss())" Content="@member.DisplayName" Title="Nincs feladatsora" />
                     }
+                    <FluentButton Appearance="ButtonAppearance.Subtle" Title="Leckesorok (lezárás, új lánc)" aria-label="@($"{member.DisplayName} leckesorai")"
+                                  OnClick="@(() => ShowChains(member))" IconStart="@(new Icons.Regular.Size16.History())" />
                 </ItemTemplate>
             </FluentSortableList>
         </FluentGridItem>
@@ -59,6 +61,22 @@
             </FluentSortableList>
         </FluentGridItem>
     </FluentGrid>
+}
+@if (ChainStudent is not null)
+{
+    <ChainPanel StudentId="ChainStudent.Id" StudentName="@ChainStudent.DisplayName" ClassId="SelectedClassId"
+                Changed="ChainsChanged" Closed="@(() => ChainStudent = null)" />
+}
+@if (Members.Count > 0 || TestMembers.Count > 0)
+{
+    <FluentCard Class="section">
+        <FluentText Weight="TextWeight.Semibold" Block="true">Új leckesor a csoport minden tagjának</FluentText>
+        <FluentStack Orientation="Microsoft.FluentUI.AspNetCore.Components.Orientation.Horizontal" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="12" Wrap="true">
+            <FluentCheckbox @bind-Value="GroupReset" Label="Nulláról indul (az eddigi XP nem számít)" />
+            <FluentButton Appearance="ButtonAppearance.Outline" Loading="GroupBusy" OnClick="RestartGroup">Új lánc mindenkinek</FluentButton>
+        </FluentStack>
+        <FluentText Size="TextSize.Size200" Block="true">A nyitott leckesorok lezárulnak (az eredmények megmaradnak), utána add ki az új feladatokat. Egy tanulónál a név melletti óra ikonnal kezelheted külön.</FluentText>
+    </FluentCard>
 }
 @if (IsCompletMember)
 {
@@ -82,6 +100,45 @@ else if (TestMembers.Any())
     private string SelectGroupId = string.Empty, StudentName = "Ismeretlen Tanuló";
     private bool BtnDidabled = false, IsCompletMember = false, AllTestMember = false, visible = false;
     private Guid StudentId, ClassId;
+    private Student? ChainStudent;
+    private bool GroupReset, GroupBusy;
+    /// <summary>A kiválasztott csoport (a kiadással a lánchoz kerül; a szintpont ezzel megy a feladatapi-ra).</summary>
+    private Guid? SelectedClassId => SelectGroupId.ToGuidOrNull();
+
+    private void ShowChains(Student member) => ChainStudent = member;
+
+    private void ChainsChanged(List<ChainView> chains)
+    {
+        if (ChainStudent is null) return;
+        var member = Members.Concat(TestMembers).FirstOrDefault(m => m.Id == ChainStudent.Id);
+        if (member is not null)
+        {
+            var open = chains.FirstOrDefault(c => c.IsOpen);
+            member.HasLesson = open is not null && open.LessonCount > 0;
+        }
+    }
+
+    private async Task RestartGroup()
+    {
+        GroupBusy = true;
+        try
+        {
+            int ok = 0;
+            var all = Members.Concat(TestMembers).ToList();
+            foreach (var member in all)
+            {
+                if (await mService.RestartChain(member.Id, new ChainRestartRequest { CarryXp = !GroupReset, ClassId = SelectedClassId }) is not null)
+                {
+                    ok++;
+                    member.HasLesson = false;
+                }
+            }
+            if (ok == all.Count) ToastService.ShowSuccess($"Új leckesor indult {ok} tanulónak{(GroupReset ? " nulláról" : "")}.");
+            else ToastService.ShowWarning($"{all.Count - ok} tanulónál nem sikerült új leckesort indítani.");
+            ChainStudent = null;
+        }
+        finally { GroupBusy = false; }
+    }
     //TODO ReplaceNumber maximalizálása!
     protected override void OnInitialized() => data.Title = "Matek gyakorlás tanulónak";
 
@@ -204,7 +261,7 @@ else if (TestMembers.Any())
     }
     async Task Saved(List<Lesson> lessons)
     {
-        var j = await mService.SetLessons(lessons.Where(l => l.Id == 0).OrderBy(l => l.Order).ToList());//csak az újat küldi
+        var j = await mService.SetLessons(lessons.Where(l => l.Id == 0).OrderBy(l => l.Order).ToList(), SelectedClassId);//csak az újat küldi
         // A meglévő, még nem teljesített leckék új sorszáma (átrendezés) is mentődjön.
         var reordered = lessons.Where(l => l.Id != 0 && !l.IsCompleted).ToList();
         if (j is not null && reordered.Count > 0 && await mService.UpdateLessons(reordered) is null)
@@ -242,7 +299,7 @@ else if (TestMembers.Any())
                             }
                         }
                     }
-                    var res = await mService.SetLessons(memberLessons);
+                    var res = await mService.SetLessons(memberLessons, SelectedClassId);
                     if (res != null && res.Capacity > 0)
                     {
                         ToastService.ShowInfo($"{StudentName} feladatai beállítva");

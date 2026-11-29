@@ -4,6 +4,16 @@
 @inject PageHistoryState PageHistoryState
 <h4>@Name eredménye</h4>
 <StudentResult studentViews="resultStudentViews" Click="ViewTask"></StudentResult>
+@if (helperUsages.Count > 0)
+{
+	<h5>Megnézett segítségek (visszalépés után)</h5>
+	<ul>
+		@foreach (var u in helperUsages)
+		{
+			<li>@u.OpenedAt.ToLocalTime().ToString("yyyy.MM.dd. HH:mm") – @u.Topic, @u.Sequence. segítség (@u.BackCount. visszalépés után)</li>
+		}
+	</ul>
+}
 @if (PageHistoryState.CanGoBack())
 {
 	<a href="@PageHistoryState.GetGoBackPage()">Vissza</a>
@@ -12,6 +22,7 @@
 	[Parameter] public string Id { get; set; }
 	[Parameter] public string  Name { get; set; }
 	private List<ResultStudentView> resultStudentViews = new();
+	private List<TopicHelperUsageView> helperUsages = new();
 	protected override async Task OnParametersSetAsync()
 	{
 		resultStudentViews.Clear();
@@ -20,6 +31,7 @@
 		{
 			resultStudentViews = response;
 		}
+		helperUsages = Guid.TryParse(Id, out var studentId) ? await mService.GetHelperUsage(studentId) ?? new() : new();
 	}
 	private void ViewTask(int taskId)
 	{

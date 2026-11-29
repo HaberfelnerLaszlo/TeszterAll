@@ -1,0 +1,101 @@
+@using TeszterLibrary.ViewModel
+@inject MathService mService
+@inject IToastService ToastService
+@* Egy tanuló leckesorai (láncok): a nyitott a kiadással bővíthető, lezárható, és indítható új lánc
+   XP-megtartással vagy nulláról. *@
+<FluentCard Class="chainPanel">
+    <div class="chainPanel__head">
+        <FluentText As="TextTag.H3" Size="TextSize.Size400" Weight="TextWeight.Semibold">Leckesorok: @StudentName</FluentText>
+        <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="Close">Bezár</FluentButton>
+    </div>
+    @if (chains is null)
+    {
+        <FluentText>Betöltés...</FluentText>
+    }
+    else
+    {
+        @if (chains.Count == 0)
+        {
+            <FluentText Block="true" Class="hint">Még nincs leckesora. Az első kiadással nyílik.</FluentText>
+        }
+        <ul class="chainPanel__list">
+            @foreach (var c in chains)
+            {
+                <li class="@(c.IsOpen ? "open" : "closed")">
+                    <strong>@(string.IsNullOrWhiteSpace(c.Name) ? $"#{c.Id}" : c.Name)</strong>
+                    – @c.CompletedCount / @c.LessonCount lecke kész, indult: @c.StartedAt.ToLocalTime().ToString("yyyy.MM.dd.")
+                    @(c.IsOpen ? " – nyitott" : $" – lezárva: {c.ClosedAt?.ToLocalTime():yyyy.MM.dd.}")
+                    @(c.CarryXp ? "" : " (nulláról indult)")
+                </li>
+            }
+        </ul>
+        @if (chains.Any(c => c.IsOpen))
+        {
+            <div class="chainPanel__actions">
+                <FluentButton Appearance="ButtonAppearance.Outline" Loading="busy" OnClick="CloseChain">Nyitott lánc lezárása</FluentButton>
+            </div>
+        }
+        <div class="chainPanel__restart">
+            <FluentText Weight="TextWeight.Semibold" Block="true">Új lánc indítása</FluentText>
+            <FluentTextInput @bind-Value="name" Label="Név (nem kötelező)" Placeholder="pl. 2. félév" Style="width:240px" />
+            <FluentCheckbox @bind-Value="reset" Label="Nulláról indul (az eddigi XP nem számít)" />
+            <FluentButton Appearance="ButtonAppearance.Primary" Loading="busy" OnClick="Restart">Új lánc</FluentButton>
+            <FluentText Size="TextSize.Size200" Block="true" Class="hint">A nyitott lánc lezárul, a régi eredmények megmaradnak. Utána add ki az új feladatokat.</FluentText>
+        </div>
+    }
+</FluentCard>
+
+@code {
+    [Parameter, EditorRequired] public Guid StudentId { get; set; }
+    [Parameter] public string StudentName { get; set; } = string.Empty;
+    /// <summary>A kiválasztott csoport (az új lánc ehhez tartozik).</summary>
+    [Parameter] public Guid? ClassId { get; set; }
+    /// <summary>A lánc változott (pl. a „van feladatsora” jelzés frissítéséhez).</summary>
+    [Parameter] public EventCallback<List<ChainView>> Changed { get; set; }
+    [Parameter] public EventCallback Closed { get; set; }
+
+    private List<ChainView>? chains;
+    private string? name;
+    private bool reset, busy;
+    private Guid loadedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedFor == StudentId) return;
+        loadedFor = StudentId;
+        chains = null;
+        chains = await mService.GetChains(StudentId) ?? new();
+    }
+
+    private async Task CloseChain()
+    {
+        busy = true;
+        try
+        {
+            var fresh = await mService.CloseChain(StudentId);
+            if (fresh is null) { ToastService.ShowError("A lánc lezárása nem sikerült."); return; }
+            chains = fresh;
+            ToastService.ShowSuccess($"{StudentName} leckesora lezárva.");
+            await Changed.InvokeAsync(fresh);
+        }
+        finally { busy = false; }
+    }
+
+    private async Task Restart()
+    {
+        busy = true;
+        try
+        {
+            var fresh = await mService.RestartChain(StudentId, new ChainRestartRequest { CarryXp = !reset, ClassId = ClassId, Name = name });
+            if (fresh is null) { ToastService.ShowError("Az új lánc indítása nem sikerült."); return; }
+            chains = fresh;
+            ToastService.ShowSuccess(reset ? $"{StudentName}: új lánc nulláról." : $"{StudentName}: új lánc, az XP megmaradt.");
+            name = null;
+            reset = false;
+            await Changed.InvokeAsync(fresh);
+        }
+        finally { busy = false; }
+    }
+
+    private Task Close() => Closed.InvokeAsync();
+}

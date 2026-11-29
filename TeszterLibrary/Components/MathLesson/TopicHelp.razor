@@ -1,0 +1,82 @@
+@using TeszterLibrary.ViewModel
+@* A rontott téma lépcsőzetes segítsége a matematika gyakorlóban. Első visszalépés után választható, a második után
+   kötelező: ilyenkor a feladatok csak az első segítség megnyitása után jönnek (a szerver is ellenőrzi). *@
+@if (Helpers.Count > 0)
+{
+    <section class="topicHelp @(Required ? "required" : "")" aria-label="Segítség a témához">
+        @if (Required && !AnyOpened)
+        {
+            <p class="topicHelp__lead"><strong>Nézzük meg együtt!</strong> Ez a téma most másodszor nem sikerült. Mielőtt újra nekifogsz, olvasd el a segítséget.</p>
+        }
+        else if (!expanded && !Required)
+        {
+            <p class="topicHelp__lead">Ez a téma legutóbb nem sikerült. Ha szeretnéd, megnézheted a segítséget.</p>
+        }
+        @if ((expanded || Required) && AnyOpened)
+        {
+            <ol class="topicHelp__list">
+                @foreach (var h in Helpers.Where(h => h.Opened))
+                {
+                    <li class="topicHelp__item">@SafeHtml.Markup(h.Text)</li>
+                }
+            </ol>
+        }
+        <div class="topicHelp__actions">
+            @if (NextHelper is TopicHelperView next && (expanded || Required))
+            {
+                <FluentButton Appearance="@(AnyOpened ? ButtonAppearance.Outline : ButtonAppearance.Primary)" Loading="busy" OnClick="@(() => OpenAsync(next))">
+                    @(AnyOpened ? "Következő segítség" : "Segítség megnézése")
+                </FluentButton>
+            }
+            else if (!expanded && !Required)
+            {
+                <FluentButton Appearance="ButtonAppearance.Outline" Loading="busy" OnClick="Expand">Segítség megnézése</FluentButton>
+            }
+            @if (Required && AnyOpened && Waiting)
+            {
+                <FluentButton Appearance="ButtonAppearance.Primary" OnClick="Continue">Indulhatnak a feladatok</FluentButton>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    /// <summary>A téma segítségei (Opened: már megnyitotta).</summary>
+    [Parameter, EditorRequired] public List<TopicHelperView> Helpers { get; set; } = new();
+    /// <summary>Kötelező megnézni (második visszalépés után).</summary>
+    [Parameter] public bool Required { get; set; }
+    /// <summary>A kötelező segítség miatt még nincsenek feladatok.</summary>
+    [Parameter] public bool Waiting { get; set; }
+    /// <summary>Megnyitás a szerveren; a frissített lista (vagy null hibánál).</summary>
+    [Parameter, EditorRequired] public Func<int, Task<List<TopicHelperView>?>> Open { get; set; } = null!;
+    /// <summary>A kötelező segítség után: jöhetnek a feladatok.</summary>
+    [Parameter] public EventCallback OnContinue { get; set; }
+
+    private bool expanded, busy;
+    private bool AnyOpened => Helpers.Any(h => h.Opened);
+    private TopicHelperView? NextHelper => Helpers.FirstOrDefault(h => !h.Opened);
+
+    private async Task Expand()
+    {
+        expanded = true;
+        if (!AnyOpened && NextHelper is TopicHelperView first) await OpenAsync(first);
+    }
+
+    private async Task OpenAsync(TopicHelperView helper)
+    {
+        busy = true;
+        try
+        {
+            var fresh = await Open(helper.Id);
+            if (fresh is not null)
+            {
+                Helpers.Clear();
+                Helpers.AddRange(fresh);
+            }
+            expanded = true;
+        }
+        finally { busy = false; }
+    }
+
+    private Task Continue() => OnContinue.InvokeAsync();
+}

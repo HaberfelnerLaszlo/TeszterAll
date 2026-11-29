@@ -17,6 +17,10 @@
 		public List<BadgeView> Badges { get; set; } = new();
 		/// <summary>A leckesor a feladatsor sorrendjében.</summary>
 		public List<MapStepView> Map { get; set; } = new();
+		/// <summary>A nyitott (vagy legutóbbi) leckesor neve.</summary>
+		public string ChainName { get; set; } = string.Empty;
+		/// <summary>A tanár lezárta a leckesort.</summary>
+		public bool ChainClosed { get; set; }
 	}
 
 	public class BadgeView
