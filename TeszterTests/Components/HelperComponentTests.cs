@@ -1,4 +1,4 @@
-using Bunit;
+﻿using Bunit;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.FluentUI.AspNetCore.Components;
@@ -110,6 +110,19 @@ namespace TeszterTests.Components
 
 			Assert.Equal(["<p>Második tipp</p>", "<p>Első tipp</p>"], helpers.Where(h => h.AnswerId is null).OrderBy(h => h.Sequence).Select(h => h.Text));
 			Assert.Equal(1, helpers.Single(h => h.Id == 3).Sequence);   // a részfeladat csoportja érintetlen
+		}
+
+		[Fact]
+		public void Editor_marks_suggested_helpers()
+		{
+			var helpers = Helpers();
+			helpers.Add(new() { Id = 9, Sequence = 3, Text = "AI javaslat", IsDraft = true });
+			var cut = Render<HelperListEditor>(p => p.Add(c => c.Helpers, helpers));
+
+			var items = cut.FindAll(".helper-editor__item");
+			Assert.Equal(3, items.Count);
+			Assert.Single(items, i => i.TextContent.Contains("AI javaslat") && i.InnerHtml.Contains("Javaslat"));
+			Assert.DoesNotContain("Javaslat", items[0].InnerHtml);
 		}
 
 		[Fact]

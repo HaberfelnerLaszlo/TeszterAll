@@ -43,6 +43,13 @@ namespace TeszterLibrary.Services
 			if (!ok) Error = _service.ErrorMessage;
 			return ok;
 		}
+		/// <summary>A kérdés segítség-javaslatainak jóváhagyása (csak a saját kérdés); utána a tanulók is kérhetik őket.</summary>
+		public async Task<bool> ApproveHelpersAsync(Guid id)
+		{
+			var ok = await _service.PutEmpty($"Question/{id}/ApproveHelpers");
+			if (!ok) Error = _service.ErrorMessage;
+			return ok;
+		}
 		public async Task<List<Question>> SearchQuestion(string search)
 		{
 			var list = await _service.Get<List<Question>>("Question");

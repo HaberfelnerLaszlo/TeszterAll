@@ -1,4 +1,4 @@
-@inject IDialogService DialogService
+﻿@inject IDialogService DialogService
 @using Icons = Microsoft.FluentUI.AspNetCore.Components.Icons
 @* Segítők szerkesztése egy csoportban (kérdés szint vagy egy részfeladat). A közös listát szerkeszti; a mentés a kérdéssel
    együtt történik (a szerver szinkronizál), így törléskor sincs azonnali hívás. A sorrend a tanulói kérés sorrendje. *@
@@ -19,7 +19,13 @@
                 var h = item;
                 var i = Group.IndexOf(h);
                 <li class="helper-editor__item">
-                    <span class="helper-editor__text">@SafeHtml.Markup(h.Text)</span>
+                    <span class="helper-editor__text">
+                        @if (h.IsDraft)
+                        {
+                            <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="Javaslat" Title="Jóváhagyásig a tanulók nem látják (Kérdések lista: Segítségek jóváhagyása)" />
+                        }
+                        @SafeHtml.Markup(h.Text)
+                    </span>
                     <span class="helper-editor__actions">
                         <FluentButton Appearance="ButtonAppearance.Subtle" Title="Feljebb" aria-label="@($"{i + 1}. segítség feljebb")" Disabled="@(i == 0)" OnClick="@(() => Move(h, -1))" IconStart="@(new Icons.Regular.Size16.ArrowUp())" />
                         <FluentButton Appearance="ButtonAppearance.Subtle" Title="Lejjebb" aria-label="@($"{i + 1}. segítség lejjebb")" Disabled="@(i == Group.Count - 1)" OnClick="@(() => Move(h, 1))" IconStart="@(new Icons.Regular.Size16.ArrowDown())" />

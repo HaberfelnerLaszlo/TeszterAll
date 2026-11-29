@@ -33,6 +33,10 @@
             {
                 <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="@(context.Origin == "ai" ? "Piszkozat (AI)" : "Piszkozat")" Title="Jóváhagyásig nem tehető tesztbe" />
             }
+            @if (PendingHelpers(context) is > 0 and var pending)
+            {
+                <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Informative" Content="@($"{pending} segítség-javaslat")" Title="Jóváhagyásig a tanulók nem látják" />
+            }
             @SafeHtml.Markup(context.Text)
         </ChildContent>
     </TemplateColumn>
@@ -78,6 +82,10 @@
         <FluentButton Title="Betekintés" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Search())" OnClick="@(()=>OpenAsync(context))"></FluentButton>
         <FluentButton Title="Szerkesztés" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Edit())" OnClick="@(() => SetQuestionForUpdate(context))" />
         <FluentButton Title="Törlés" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Delete())" OnClick="@((async () => await DeleteQ(context)))" />
+        @if (PendingHelpers(context) > 0)
+        {
+            <FluentButton Title="Segítség-javaslatok jóváhagyása (utána a tanulók is kérhetik)" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Lightbulb())" OnClick="@(() => ApproveHelpersAsync(context))" />
+        }
         @if (context.IsDraft)
         {
             <FluentButton Title="Jóváhagyás (utána tesztbe tehető)" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Checkmark())" OnClick="@(() => ApproveAsync(context))" />
@@ -154,6 +162,21 @@
         var source = questions.FirstOrDefault(q => q.Id == question.Id);
         if (source is not null) source.Status = QuestionStatus.Approved;
         ToastService.ShowSuccess("Jóváhagyva: a kérdés tesztbe tehető.");
+    }
+    private static int PendingHelpers(Question q) => (q.Helpers ?? new()).Count(h => h.IsDraft);
+
+    /// <summary>A segítség-javaslatok jóváhagyása: a lista helyben frissül.</summary>
+    private async Task ApproveHelpersAsync(QuestionListView question)
+    {
+        if (!await QuestionService.ApproveHelpersAsync(question.Id))
+        {
+            ToastService.ShowError("A segítségek jóváhagyása nem sikerült.");
+            return;
+        }
+        foreach (var h in question.Helpers ?? new()) h.IsDraft = false;
+        var source = questions.FirstOrDefault(q => q.Id == question.Id);
+        foreach (var h in source?.Helpers ?? new()) h.IsDraft = false;
+        ToastService.ShowSuccess("Jóváhagyva: a tanulók gyakorló tesztben kérhetik a segítségeket.");
     }
     private async Task SetQuestionForUpdate(Question question)
     {

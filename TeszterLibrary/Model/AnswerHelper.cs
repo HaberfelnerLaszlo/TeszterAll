@@ -1,4 +1,4 @@
-namespace TeszterLibrary.Model
+﻿namespace TeszterLibrary.Model
 {
     /// <summary>
     /// A kérdéshez tartozó segítség (a tanuló gyakorló tesztben egyenként, sorrendben kérheti).
@@ -24,5 +24,10 @@ namespace TeszterLibrary.Model
         /// A segítség sorszáma a csoportján belül (kérdés / részfeladat), 1-től.
         /// </summary>
         public int Sequence { get; set; }
+        /// <summary>
+        /// Javaslat (pl. a mesterséges intelligencia ajánlotta): jóváhagyásig a tanuló nem kapja meg. A szerver a mentéskor
+        /// megtartja; jóváhagyni a QuestionServices.ApproveHelpersAsync tud.
+        /// </summary>
+        public bool IsDraft { get; set; }
     }
 }
