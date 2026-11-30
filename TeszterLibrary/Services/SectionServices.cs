@@ -54,6 +54,11 @@ namespace TeszterLibrary.Services
 			try
 			{
 				var s = await service.Put<Section>($"Section/{Section.Id}", Section);
+				if (s is null)
+				{
+					ErrorMessage = service.ErrorMessage;
+					logger.LogWarning("A szekció ({Id}) frissítése sikertelen: {ErrorMessage}", Section.Id, ErrorMessage);
+				}
 				return s;
 			}
 			catch (Exception e)
@@ -63,16 +68,21 @@ namespace TeszterLibrary.Services
 				return null;
 			}
 		}
-		public async Task DeleteSectionAsync(Section Section)
+		/// <summary>A szekció törlése; a hozzá rendelt kérdések szekció nélküliek lesznek. Igaz, ha sikerült.</summary>
+		public async Task<bool> DeleteSectionAsync(Section Section)
 		{
 			try
 			{
-				var v = await service.Delete($"Section/{Section.Id}");
+				if (await service.Delete($"Section/{Section.Id}")) return true;
+				ErrorMessage = service.ErrorMessage;
+				logger.LogWarning("A szekció ({Id}) törlése sikertelen: {ErrorMessage}", Section.Id, ErrorMessage);
+				return false;
 			}
 			catch (Exception e)
 			{
 				ErrorMessage = e.Message;
 				logger.LogError("A törlésnél hiba történt: {ErrorMessage}",ErrorMessage);
+				return false;
 			}
 		}
 		//public bool Exits(string SectionName)

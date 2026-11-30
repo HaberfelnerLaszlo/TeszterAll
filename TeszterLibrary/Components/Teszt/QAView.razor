@@ -8,7 +8,11 @@
             <FluentNumberInput style="width:70px" @bind-Value="question.Time" Step="5" Label="Idő:" />
             @if (sections.Count > 0)
             {
-                <FluentCombobox Items="sections" TOption="Section" TValue="Section" OptionText="@(s => s?.Name ?? string.Empty)" ValueChanged="@((Section? e) => SectionChanged(e!))" />
+                @* Csak mentett (azonosítóval rendelkező) szekció választható: régen a mentetlen szekciók 0 azonosítója
+                   került a kérdésre, és a meglévő hozzárendelés sem látszott. *@
+                <FluentSelect Items="SectionOptions" TOption="Section" TValue="string" Label="Szekció:" Style="min-width:140px"
+                              OptionText="@(s => s?.Name ?? string.Empty)" OptionValue="@(s => s?.Id.ToString())"
+                              Value="@question.SectionId.ToString()" ValueChanged="@((string? v) => SectionChanged(v))" />
             }
             <FluentButton IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size20.Delete())"
                           Title="Törlés"
@@ -119,12 +123,11 @@
             //}
             return base.OnInitializedAsync();
         }
-        private void SectionChanged(Section arg)
+        private IEnumerable<Section> SectionOptions
+            => sections.Where(s => s.Id > 0).Prepend(new Section { Id = 0, Name = "(nincs)" });
+        private void SectionChanged(string? value)
         {
-            if (arg is not null)
-            {
-                question.SectionId = arg.Id;
-            }
+            question.SectionId = int.TryParse(value, out var id) && sections.Any(s => s.Id == id) ? id : 0;
         }
         private void Check(List<AnswerView>? answerView)
         {

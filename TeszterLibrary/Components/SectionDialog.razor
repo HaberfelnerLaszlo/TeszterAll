@@ -1,7 +1,9 @@
 @inject IToastService toastService
 @* Oldalsó panel (drawer) a teszt szekcióinak szerkesztéséhez.
    Fluent UI v5-ben párbeszédablak nem nyitható párbeszédablakból, ezért a felvétel/szerkesztés/törlés
-   a panelen belül, beágyazott szerkesztősávként jelenik meg (v4-ben külön FluentDialog-ok voltak). *@
+   a panelen belül, beágyazott szerkesztősávként jelenik meg (v4-ben külön FluentDialog-ok voltak).
+   A panel a kapott lista másolatán dolgozik, és Mentéskor az új listát adja vissza: régen a hívó listájába írt
+   (minden megnyitáskor újabb Elmélet/Gyakorlat került bele, Mégsem esetén is), a hívó pedig önmagával bővítette. *@
 <FluentDialogBody>
     <TitleTemplate>
         @Dialog?.Options.Header.Title
@@ -13,7 +15,7 @@
                 <FluentButton OnClick="OnOpenEdit" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Pen())" Disabled="@(selectSection is null)" Title="Szerkesztés" />
                 <FluentButton OnClick="OnOpenDelete" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.SlideEraser())" Color="red" Disabled="@(selectSection is null)" Title="Törlés" />
             </FluentStack>
-            <FluentListbox TOption="Section" TValue="Section" Items="Content" OptionText="@(s => s?.Name ?? string.Empty)" Value="@selectSection" ValueChanged="@((Section? s) => ListboxValueChanged(s))" />
+            <FluentListbox TOption="Section" TValue="Section" Items="working" OptionText="@(s => s?.Name ?? string.Empty)" Value="@selectSection" ValueChanged="@((Section? s) => ListboxValueChanged(s))" />
 
             @if (mode == EditMode.Edit)
             {
@@ -35,7 +37,7 @@
         </FluentStack>
     </ChildContent>
     <ActionTemplate>
-        <FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(() => Dialog!.CloseAsync(Content))">Mentés</FluentButton>
+        <FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(() => Dialog!.CloseAsync(working))">Mentés</FluentButton>
         <FluentButton OnClick="@(() => Dialog!.CancelAsync())">Mégsem</FluentButton>
     </ActionTemplate>
 </FluentDialogBody>
@@ -45,6 +47,7 @@
 
     [CascadingParameter] public IDialogInstance? Dialog { get; set; }
     [Parameter] public List<Section> Content { get; set; } = default!;
+    private List<Section> working = new();
     private Section? selectSection, oldSection;
     private string sectionName = string.Empty;
     private EditMode mode = EditMode.None;
@@ -75,17 +78,23 @@
     }
     private void OnClose()
     {
-        if (!string.IsNullOrEmpty(sectionName))
+        var name = sectionName.Trim();
+        if (!string.IsNullOrEmpty(name))
         {
+            if (working.Any(s => s != oldSection && string.Equals(s.Name, name, StringComparison.CurrentCultureIgnoreCase)))
+            {
+                toastService.ShowWarning($"Már van {name} nevű szekció.");
+                return;
+            }
             if (oldSection is not null)
             {
-                oldSection.Name = sectionName;
+                oldSection.Name = name;
                 selectSection = oldSection;
             }
             else
             {
-                selectSection = new Section { Name = sectionName };
-                Content.Add(selectSection);
+                selectSection = new Section { Name = name };
+                working.Add(selectSection);
             }
         }
         mode = EditMode.None;
@@ -93,24 +102,20 @@
 
     protected override void OnInitialized()
     {
-        if (Content is not null)
+        // Másolat: a hívó listája csak Mentéskor (a visszaadott listával) változik.
+        working = (Content ?? new()).Select(s => new Section { Id = s.Id, Name = s.Name, TestId = s.TestId, CreatedBy = s.CreatedBy, Count = s.Count }).ToList();
+        if (working.Count == 0)
         {
-            Content.Add(new Section() { Name = "Elmélet" });
-            Content.Add(new Section() { Name = "Gyakorlat" });
-            selectSection = Content.FirstOrDefault();
+            working.Add(new Section() { Name = "Elmélet" });
+            working.Add(new Section() { Name = "Gyakorlat" });
         }
-        else
-        {
-            toastService.ShowWarning("A szekciók lista null értéket vett fel");
-            return;
-        }
-
+        selectSection = working.FirstOrDefault();
         base.OnInitialized();
     }
     private void DeleteSection()
     {
-        if (selectSection is not null) Content.Remove(selectSection);
-        selectSection = Content.FirstOrDefault();
+        if (selectSection is not null) working.Remove(selectSection);
+        selectSection = working.FirstOrDefault();
         mode = EditMode.None;
     }
 }

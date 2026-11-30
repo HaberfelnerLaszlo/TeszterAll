@@ -45,9 +45,15 @@
                     <FluentCheckbox @bind-Value="newTest.IsTimer" Label="Válasz időre megy?" />
                     <FluentSwitch @bind-Value=@newTest.ShuffleQuestion Style="margin-bottom: 20px" Label="Kérdések keverése" />
                    <FluentSwitch Label="Felosztás?" Value="newTest.HasSection" ValueChanged="SectionChange"></FluentSwitch>
-                    <div hidden ="@(newTest.HasSection is false)">
-                        Ez akkor látszik ha be van kapcsolva
-                    </div>
+                    @if (newTest.HasSection)
+                    {
+                        <FluentStack Orientation="Microsoft.FluentUI.AspNetCore.Components.Orientation.Horizontal" VerticalAlignment="VerticalAlignment.Center">
+                            <FluentText>
+                                @(sections.Count == 0 ? "Nincs szekció felvéve." : "Szekciók: " + string.Join(", ", sections.Select(s => s.Name)))
+                            </FluentText>
+                            <FluentButton OnClick="OpenPanelRightAsync" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Pen())">Szekciók szerkesztése</FluentButton>
+                        </FluentStack>
+                    }
                 </FluentStack>
                 <FluentStack Orientation="Microsoft.FluentUI.AspNetCore.Components.Orientation.Vertical">
                     <FluentText Block="true">Időkorlát:</FluentText>
@@ -76,23 +82,12 @@
                         {
                             foreach (var tq in TesztQ)
                             {
-                                <QAView question="tq" Delete="DeleteQ" sections="sections" />
+                                <QAView @key="tq" question="tq" Delete="DeleteQ" sections="@(newTest.HasSection ? sections : NoSections)" />
                             }
                         }
                     </FluentGridItem>
                     <FluentGridItem Xs="12" Sm="5" Style="overflow-y:auto;height:80vh">
                         <FluentStack Orientation="Microsoft.FluentUI.AspNetCore.Components.Orientation.Vertical" VerticalGap="5">
-                            @*@if (newTest.HasSection)
-                            {
-                                <FluentStack Orientation="Orientation.Vertical" VerticalGap="5">
-                                    <FluentStack Orientation="Orientation.Horizontal">
-                                        <FluentButton OnClick="NewSection" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Add())" />
-                                        <FluentButton OnClick="@(() => EditSection(selectSection))" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Pen())" />
-                                    </FluentStack>
-                                    <FluentListbox Items="sections" TOption="Section" TValue="Section" OptionText="@(s => s?.Name ?? string.Empty)" @bind-Value="selectSection" />
-
-                                </FluentStack>
-                            }*@
                             @foreach (var question in questions ?? new())
                             {
                                 <div style="position:relative;width:100%">
@@ -119,31 +114,41 @@
                           OnChange="@OnStepChange">
             @if (newTest.HasSection)
             {
-                <FluentStack>
+                <FluentStack Orientation="Microsoft.FluentUI.AspNetCore.Components.Orientation.Vertical">
                     <table class="data-table">
                         <thead>
                             <tr>
                                 <th>Szekció</th>
-                                <th>Max előfordulás</th>
-                                <th>tesztenként az előfordulás</th>
+                                <th>Kérdések a szekcióban</th>
+                                <th>Tanulónként kiadott kérdés (0 = mind)</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @if (sections is not null)
+                            @foreach (var item in sections)
                             {
-                                foreach (var item in sections)
-                                {
-                                    <tr>
-                                        <td>@item.Name</td>
-                                        <td>@item.TestId</td>
-                                        <td>
-                                            <FluentNumberInput TValue="int" Min="1" Max="@item.TestId" @bind-Value="@item.Count" />
-                                        </td>
-                                    </tr>
-                                }
+                                var max = QuestionsIn(item);
+                                <tr>
+                                    <td>@item.Name</td>
+                                    <td>@max</td>
+                                    <td>
+                                        <FluentNumberInput TValue="int" Min="0" Max="@max" @bind-Value="@item.Count" aria-label="@($"{item.Name}: kiadott kérdések száma")" />
+                                    </td>
+                                </tr>
                             }
                         </tbody>
                     </table>
+                    @if (sections.Count == 0)
+                    {
+                        <FluentText Block="true">Nincs szekció felvéve: a tanulók minden kérdést megkapnak.</FluentText>
+                    }
+                    @if (UnassignedCount > 0)
+                    {
+                        <FluentText Block="true">@UnassignedCount kérdés nincs szekcióhoz rendelve: ezeket minden tanuló megkapja.</FluentText>
+                    }
+                    @foreach (var warning in SectionScoreWarnings())
+                    {
+                        <FluentText Block="true">@warning</FluentText>
+                    }
                 </FluentStack>
             }
             <hr />
@@ -194,9 +199,12 @@
     private Question detailQuestion = new();
     private List<Question> allQuestions = new();
     private List<Subject?>? subjects = new();
+    // A teszt szekciói. Mentett tesztnél a szerverrel szinkronban (SyncSectionsAsync); a kérdések a szekció
+    // azonosítójával hivatkoznak rájuk, ezért kérdést csak mentett (Id > 0) szekcióhoz lehet rendelni.
     private List<TeszterLibrary.Model.Section> sections = new();
-    private TeszterLibrary.Model.Section selectSection = new();
-    bool saved = false, newSaved = false, hasSection = false;
+    private readonly List<TeszterLibrary.Model.Section> removedSections = new();
+    private static readonly List<TeszterLibrary.Model.Section> NoSections = new();
+    bool saved = false, newSaved = false;
     public List<EducationClass>? Groups { get; set; } = new();
     private List<EducationUser> Members = new List<EducationUser>();
     private List<EducationUser> TestMembers = new List<EducationUser>();
@@ -263,6 +271,7 @@
             // történt, ami az aszinkron betöltés közben lefutott: a varázsló üres, 0 azonosítójú teszttel maradt, és
             // mentéskor a PUT Test/0 hibára futott.
             ApplyLoadedTest();
+            await LoadSectionsAsync();
             Groups = await gService.GetClasses(data.UserId);
             if (Groups is null)
             {
@@ -310,9 +319,20 @@
             }
         }
     }
+    private async Task LoadSectionsAsync()
+    {
+        if (!newTest.HasSection || newTest.Id == 0) return;
+        var loaded = await seService.GetSections(newTest.Id);
+        if (loaded is null)
+        {
+            toastService.ShowWarning($"Szekciók lekérése sikertelen, hiba: {seService.ErrorMessage}");
+            return;
+        }
+        sections = loaded;
+    }
+
     private async Task OpenPanelRightAsync()
     {
-        SetupSelection();
         var result = await dialogService.ShowDrawerAsync<SectionDialog>(options =>
         {
             options.Header.Title = $"A teszt felosztása.";
@@ -321,25 +341,115 @@
             options.Width = "300px";
             options.Parameters.Add("Content", sections);
         });
-        HandlePanel(result);
-
+        await HandlePanel(result);
     }
-    private void HandlePanel(DialogResult result)
+
+    /// <summary>
+    /// A panel az új listát adja vissza (régen a meglévőt bővítette önmagával, ezért duplázódtak a szekciók).
+    /// A kikerült, már mentett szekciók törlésre kerülnek; mentett tesztnél azonnal szinkronizálunk.
+    /// </summary>
+    private async Task HandlePanel(DialogResult result)
     {
-        if (result.Cancelled)
+        if (result.Cancelled || result.Value is not List<TeszterLibrary.Model.Section> sectionList)
         {
+            if (sections.Count == 0) newTest.HasSection = false;   // bekapcsolás után mégsem: nincs felosztás
             return;
         }
+        removedSections.AddRange(sections.Where(s => s.Id > 0 && !sectionList.Any(n => n.Id == s.Id)));
+        sections = sectionList;
+        if (newTest.Id > 0) await SyncSectionsAsync();
+    }
 
-        if (result.Value is not null)
+    /// <summary>
+    /// A szekciók mentése a szerverre: az újak felvétele (a kapott azonosítóval), a meglévők frissítése (név, darabszám),
+    /// a kikerültek törlése (a kérdéseik szekció nélküliek lesznek). Csak mentett teszthez lehet szekciót menteni.
+    /// </summary>
+    private async Task<bool> SyncSectionsAsync()
+    {
+        if (newTest.Id == 0) return false;
+        if (data.UserGuid is not Guid userGuid)
         {
-            if (result?.Value is List<TeszterLibrary.Model.Section> sectionList && sectionList is not null)
+            toastService.ShowError("Nem sikerült azonosítani a felhasználót. Jelentkezz be újra!");
+            return false;
+        }
+        var ok = true;
+        foreach (var removed in removedSections.ToList())
+        {
+            if (await seService.DeleteSectionAsync(removed))
             {
-                sections.AddRange(sectionList);
+                removedSections.Remove(removed);
+                foreach (var tq in TesztQ.Where(q => q.SectionId == removed.Id)) tq.SectionId = 0;
             }
-            return;
+            else
+            {
+                ok = false;
+                toastService.ShowWarning($"{removed.Name} szekció törlése sikertelen, hiba: {seService.ErrorMessage}");
+            }
+        }
+        foreach (var section in sections)
+        {
+            section.TestId = newTest.Id;
+            if (section.Id == 0)
+            {
+                section.CreatedBy = userGuid;
+                var added = await seService.AddSectionsAsync(section);
+                if (added is null || added.Id == 0)
+                {
+                    ok = false;
+                    toastService.ShowWarning($"{section.Name} szekció mentése sikertelen, hiba: {seService.ErrorMessage}");
+                    continue;
+                }
+                section.Id = added.Id;
+                section.CreatedBy = added.CreatedBy;
+            }
+            else if (await seService.UpdateSectionAsync(section) is null)
+            {
+                ok = false;
+                toastService.ShowWarning($"{section.Name} szekció frissítése sikertelen, hiba: {seService.ErrorMessage}");
+            }
+        }
+        return ok;
+    }
+
+    /// <summary>A szekcióhoz rendelt kérdések száma (a kiadható maximum).</summary>
+    private int QuestionsIn(TeszterLibrary.Model.Section section)
+        => section.Id == 0 ? 0 : TesztQ.Count(q => q.SectionId == section.Id);
+
+    /// <summary>A szekcióhoz nem rendelt kérdések (ezeket minden tanuló megkapja).</summary>
+    private int UnassignedCount
+        => newTest.HasSection ? TesztQ.Count(q => !sections.Any(s => s.Id > 0 && s.Id == q.SectionId)) : 0;
+
+    /// <summary>Ha egy szekcióból csak néhány kérdés kerül ki, a kérdések pontszáma és ideje egyezzen meg.</summary>
+    private IEnumerable<string> SectionScoreWarnings()
+    {
+        foreach (var section in sections)
+        {
+            var items = TesztQ.Where(q => section.Id > 0 && q.SectionId == section.Id).ToList();
+            if (section.Count <= 0 || section.Count >= items.Count) continue;
+            if (items.Select(q => q.Score).Distinct().Count() > 1 || items.Select(q => q.Time).Distinct().Count() > 1)
+            {
+                yield return $"A(z) {section.Name} szekció kérdéseinek pontszáma vagy ideje eltér: a tanulók eltérő maximális pontszámot kaphatnak.";
+            }
         }
     }
+
+    /// <summary>
+    /// A teszt összpontszáma és ideje a tanulónak kiadott kérdések alapján: szekciónként a Count darab
+    /// (eltérő pontszámoknál a legnagyobbak), a szekció nélküliek mind.
+    /// </summary>
+    private void RecalculateTotals()
+    {
+        newTest.Summa = 0;
+        newTest.Time = 0;
+        var known = newTest.HasSection ? sections.Where(s => s.Id > 0).ToDictionary(s => s.Id, s => s.Count) : new();
+        foreach (var group in TesztQ.GroupBy(q => known.ContainsKey(q.SectionId) ? q.SectionId : 0))
+        {
+            var count = group.Key == 0 || known[group.Key] <= 0 ? group.Count() : Math.Min(known[group.Key], group.Count());
+            newTest.Summa += group.OrderByDescending(q => q.Score).Take(count).Sum(q => q.Score);
+            newTest.Time += group.OrderByDescending(q => q.Time).Take(count).Sum(q => q.Time);
+        }
+    }
+
     private async Task ModalOpen(Question q)
     {
         var data = q;
@@ -439,6 +549,11 @@
 
     async Task OnFinishedAsync()
     {
+        if (newTest.HasSection && !await SyncSectionsAsync())
+        {
+            toastService.ShowWarning("A szekciók mentése nem sikerült teljesen, ellenőrizd a beállításokat.");
+        }
+        RecalculateTotals();
         var updated = await tService.UpdateTestAsync(newTest);
         if (updated is null)
         {
@@ -505,40 +620,14 @@
             return;
         }
         toastService.ShowSuccess("Teszt sikeresen mentve.");
-        if (newTest.HasSection)
+        // Új tesztnél a panelen felvett szekciók most kerülnek a szerverre (azonosítót kapnak), így a következő
+        // lapon már kérdés rendelhető hozzájuk.
+        if ((newTest.HasSection || removedSections.Count > 0) && await SyncSectionsAsync())
         {
-            sections.ForEach(s => s.TestId = newTest.Id);
+            toastService.ShowSuccess("Szekciók mentve.");
         }
         await Task.Delay(2000);
         _overlayIsVisible = false;
-    }
-    void SetupSelection()
-    {
-        //sections.Clear();
-        //if (saved)
-        //{
-        //    var resp = await seService.GetSections(newTest.Id);
-        //    if (resp is not null)
-        //    {
-        //        sections = resp;
-        //    }
-        //    else
-        //    {
-        //        toastService.ShowWarning($"Szekciók lekérése sikertelen, hiba: {seService.ErrorMessage}");
-        //        return;
-        //    }
-        //}
-        //else if (sections is not null)
-        //if (sections is not null)
-        //{
-        //    sections.Add(new Section() { Name = "Elmélet", CreatedBy = Guid.Parse(data.UserId) });
-        //    sections.Add(new Section() { Name = "Gyakorlat", CreatedBy = Guid.Parse(data.UserId) });
-        //}
-        //else
-        //{
-        //    toastService.ShowWarning("A szekciók lista null értéket vett fel");
-        //    return;
-        //}
     }
     async Task SectionChange(bool value)
     {
@@ -547,37 +636,15 @@
         {
             toastService.ShowInfo("Szekciók bekapcsolva.");
             await OpenPanelRightAsync();
-            //SetupSelection();
         }
         else
         {
-            sections.Clear();
+            // A felosztás megszűnik: a mentett szekciók törlődnek (a teszt mentésekor), a kérdések szekció nélküliek.
+            removedSections.AddRange(sections.Where(s => s.Id > 0));
+            sections = new();
+            foreach (var tq in TesztQ) tq.SectionId = 0;
+            if (newTest.Id > 0) await SyncSectionsAsync();
         }
-        //StateHasChanged();
-    }
-    async Task OnValidSectionSubmit()
-    {
-        if (data.UserGuid is not Guid userGuid)
-        {
-            toastService.ShowError("Nem sikerült azonosítani a felhasználót. Jelentkezz be újra!");
-            return;
-        }
-        _overlayIsVisible = true;
-        newSaved = true;
-        foreach (var section in sections)
-        {
-            section.Id = 0;
-            section.TestId = newTest.Id;
-            section.CreatedBy = userGuid;
-            toastService.ShowSuccess($"{section.Name} szekció sikeresen mentve.");
-            //var resp = await seService.AddSectionsAsync(section);
-            //if (resp is null)
-            //{
-            //    toastService.ShowWarning($"{section.Name} szekció hozzáadás sikertelen, hiba: {seService.ErrorMessage}");
-            //}
-        }
-        await Task.Delay(2000);
-        _overlayIsVisible = false;
     }
     async Task OnValidTQSubmit()
     {
@@ -586,14 +653,8 @@
         if (newTest.TestQuestions is null) { newTest.TestQuestions = new(); }
         // Minden mentésnél újraszámoljuk, hogy oda-vissza lépkedéskor se duplázódjon az összeg.
         newTest.TestQuestions.Clear();
-        newTest.Summa = 0;
-        newTest.Time = 0;
-        foreach (var item in TesztQ)
-        {
-            newTest.TestQuestions.Add(item);
-            newTest.Summa += item.Score;
-            newTest.Time += item.Time;
-        }
+        newTest.TestQuestions.AddRange(TesztQ);
+        RecalculateTotals();
         //var responde = await tService.UpdateTestAsync(newTest);
         //if (responde is null)
         //{
@@ -610,10 +671,6 @@
     {
         toastService.ShowError("Hibás teszt!");
         saved = false;
-    }
-    void OnInvalidSectionSubmit()
-    {
-        toastService.ShowError("Hibás szekció!");
     }
     void OnInvalidTQSubmit()
     {
