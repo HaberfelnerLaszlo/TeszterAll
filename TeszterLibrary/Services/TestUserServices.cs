@@ -58,6 +58,15 @@ namespace TeszterLibrary.Services
 			if ( tests == null ) { ErrorMessage = _service.ErrorMessage; return null; }
 			return tests;
 		}
+		/// <summary>
+		/// A tanuló által megválaszolt kérdések (a kapott változattal) az eredmény-nézethez.
+		/// </summary>
+		public async Task<List<QuestionView>?> GetAnsweredQuestions(int tUserId)
+		{
+			var response = await _service.Get<List<QuestionView>?>($"TUser/Answered/{tUserId}");
+			if (response is null) ErrorMessage = _service.ErrorMessage;
+			return response;
+		}
 		public async Task<List<QuestionView>?> GetTestQuestions(int tUserId)
 		{
 			var response = await _service.Get<List<QuestionView>?>($"TUser/Test/{tUserId}");
@@ -111,7 +120,8 @@ namespace TeszterLibrary.Services
 		}
 		public async Task<QuestionView?> GetQuestionCheck(QuestionView questionView,int tUserId)
 		{
-			var response = await _service.Post<QuestionView>($"TUser/Check",questionView);
+			// A tanuló azonosítójával a szerver a neki kiadott változattal ellenőriz (variánscsoport).
+			var response = await _service.Post<QuestionView>(tUserId > 0 ? $"TUser/Check?tu={tUserId}" : "TUser/Check", questionView);
 			if (response is null) return null;
 			return response;
 		}

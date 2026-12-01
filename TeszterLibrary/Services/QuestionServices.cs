@@ -50,6 +50,23 @@ namespace TeszterLibrary.Services
 			if (!ok) Error = _service.ErrorMessage;
 			return ok;
 		}
+		/// <summary>
+		/// Variáns (másolat) készítése a kérdésből: a két kérdés egy variánscsoportba kerül, a tesztben a tanuló az egyiket
+		/// kapja. Az új kérdést adja vissza (utána szerkeszthető), vagy null-t.
+		/// </summary>
+		public async Task<Question?> CreateVariantAsync(Guid id)
+		{
+			var copy = await _service.PostAs<Question>($"Question/{id}/Variant");
+			if (copy is null) Error = _service.ErrorMessage;
+			return copy;
+		}
+		/// <summary>A kérdés kivétele a variánscsoportjából (csak a saját kérdés).</summary>
+		public async Task<bool> LeaveVariantGroupAsync(Guid id)
+		{
+			var ok = await _service.PutEmpty($"Question/{id}/LeaveVariant");
+			if (!ok) Error = _service.ErrorMessage;
+			return ok;
+		}
 		public async Task<List<Question>> SearchQuestion(string search)
 		{
 			var list = await _service.Get<List<Question>>("Question");

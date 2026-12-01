@@ -31,9 +31,13 @@
         <ChildContent>
             @* Jelvények és szöveg egy sorban: a jelvény nem tolhatja ki a szöveget a sorból (a szöveg rövidül). *@
             <div class="q-cell">
-                @if (context.IsDraft || PendingHelpers(context) > 0)
+                @if (context.IsDraft || PendingHelpers(context) > 0 || VariantCount(context) > 1)
                 {
                     <span class="q-badges">
+                        @if (VariantCount(context) is > 1 and var variants)
+                        {
+                            <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Brand" Content="@($"{variants} variáns")" Title="@($"Variánscsoport: a tesztben a tanuló a {variants} változat közül egyet kap")" />
+                        }
                         @if (context.IsDraft)
                         {
                             <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="@(context.Origin == "ai" ? "AI piszkozat" : "Piszkozat")" Title="Piszkozat: jóváhagyásig nem tehető tesztbe" />
@@ -86,7 +90,11 @@
     <PropertyColumn Title="Pontszám" Property="@(c => c!.Score +" p")" Sortable="false" Align=DataGridCellAlignment.Center />
     <PropertyColumn Title="Időtartam" Property="@(c => c!.Time.ToTime())" Sortable="false" Align=DataGridCellAlignment.Center />
     <TemplateColumn Title="Műveletek" Align="@DataGridCellAlignment.End">
-        @*<button class="btn btn-info m-1" @onclick="(() => CopyQuestion(question.Id))" data-toggle="tooltip" data-placement="top" title="Kérdés másolása"> <i class="oi oi-layers" /></button>*@
+        <FluentButton Title="Variáns készítése (másolat: a tesztben a tanuló a változatok közül egyet kap)" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Copy())" OnClick="@(() => CreateVariantAsync(context))" />
+        @if (VariantCount(context) > 1)
+        {
+            <FluentButton Title="Kivétel a variánscsoportból" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.LinkDismiss())" OnClick="@(() => LeaveVariantGroupAsync(context))" />
+        }
         <FluentButton Title="Betekintés" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Search())" OnClick="@(()=>OpenAsync(context))"></FluentButton>
         <FluentButton Title="Szerkesztés" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Edit())" OnClick="@(() => SetQuestionForUpdate(context))" />
         <FluentButton Title="Törlés" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Delete())" OnClick="@((async () => await DeleteQ(context)))" />
@@ -130,6 +138,10 @@
         // Újraépítés, ha a szülő új listát adott vagy változott a darabszám (új / törölt kérdés). Régen csak egyszer
         // épült fel, így az újonnan mentett kérdés újratöltésig nem jelent meg. A teszthez jelölés megmarad.
         if (ReferenceEquals(questions, _source) && questions.Count == _sourceCount) return;
+        Rebuild();
+    }
+    private void Rebuild()
+    {
         _source = questions;
         _sourceCount = questions.Count;
         var selected = allQuestions.Where(q => q.SelectedTest).Select(q => q.Id).ToHashSet();
@@ -156,6 +168,7 @@
                     Title = item.Title,
                     Status = item.Status,
                     Origin = item.Origin,
+                    VariantGroupId = item.VariantGroupId,
                     SelectedTest = selected.Contains(item.Id)
                 });
             }
@@ -174,6 +187,41 @@
         var source = questions.FirstOrDefault(q => q.Id == question.Id);
         if (source is not null) source.Status = QuestionStatus.Approved;
         ToastService.ShowSuccess("Jóváhagyva: a kérdés tesztbe tehető.");
+    }
+    /// <summary>A kérdés variánscsoportjának mérete (a betöltött kérdések közül); 0, ha nincs csoportja.</summary>
+    private int VariantCount(Question q)
+        => q.VariantGroupId is Guid g ? allQuestions.Count(x => x.VariantGroupId == g) : 0;
+
+    /// <summary>Variáns (másolat) készítése: a másolat a listába kerül és szerkesztésre nyílik.</summary>
+    private async Task CreateVariantAsync(QuestionListView question)
+    {
+        var copy = await QuestionService.CreateVariantAsync(question.Id);
+        if (copy is null)
+        {
+            ToastService.ShowError($"A variáns készítése nem sikerült. {QuestionService.Error}");
+            return;
+        }
+        var source = questions.FirstOrDefault(q => q.Id == question.Id);
+        if (source is not null) source.VariantGroupId = copy.VariantGroupId;
+        questions.Add(copy);
+        Rebuild();
+        ToastService.ShowSuccess("Variáns elkészült: módosítsd a változat szövegét és válaszait.");
+        await Update.InvokeAsync(allQuestions.First(q => q.Id == copy.Id));
+    }
+
+    /// <summary>A kérdés kivétele a variánscsoportjából (ha egy tag marad, annak is megszűnik a csoportja).</summary>
+    private async Task LeaveVariantGroupAsync(QuestionListView question)
+    {
+        if (question.VariantGroupId is not Guid group) return;
+        if (!await QuestionService.LeaveVariantGroupAsync(question.Id))
+        {
+            ToastService.ShowError($"A kivétel nem sikerült. {QuestionService.Error}");
+            return;
+        }
+        var members = questions.Where(q => q.VariantGroupId == group).ToList();
+        foreach (var q in members.Where(q => q.Id == question.Id || members.Count == 2)) q.VariantGroupId = null;
+        Rebuild();
+        ToastService.ShowSuccess("A kérdés kikerült a variánscsoportból.");
     }
     private static int PendingHelpers(Question q) => (q.Helpers ?? new()).Count(h => h.IsDraft);
 

@@ -82,13 +82,14 @@
                         {
                             foreach (var tq in TesztQ)
                             {
-                                <QAView @key="tq" question="tq" Delete="DeleteQ" sections="@(newTest.HasSection ? sections : NoSections)" />
+                                <QAView @key="tq" question="tq" Delete="DeleteQ" sections="@(newTest.HasSection ? sections : NoSections)" VariantCount="@VariantGroups.Count(tq.Question, allQuestions)" />
                             }
                         }
                     </FluentGridItem>
                     <FluentGridItem Xs="12" Sm="5" Style="overflow-y:auto;height:80vh">
                         <FluentStack Orientation="Microsoft.FluentUI.AspNetCore.Components.Orientation.Vertical" VerticalGap="5">
-                            @foreach (var question in questions ?? new())
+                            @* Egy feladat csak egyszer lehet a tesztben: a variánscsoport többi tagja sem választható. *@
+                            @foreach (var question in (questions ?? new()).Where(q => !VariantGroups.IsInTest(q, TesztQ)))
                             {
                                 <div style="position:relative;width:100%">
                                     <Qview question="question"></Qview>

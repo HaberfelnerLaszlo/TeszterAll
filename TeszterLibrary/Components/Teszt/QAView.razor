@@ -6,6 +6,10 @@
         <FluentStack>
             <FluentNumberInput style="width:60px" @bind-Value="question.Score" Label="Pontszám:" />
             <FluentNumberInput style="width:70px" @bind-Value="question.Time" Step="5" Label="Idő:" />
+            @if (VariantCount > 1)
+            {
+                <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Brand" Content="@($"{VariantCount} variáns")" Title="@($"Tanulónként a {VariantCount} változat egyike kerül ki (a pontszám és az idő az itt megadott)")" />
+            }
             @if (sections.Count > 0)
             {
                 @* Csak mentett (azonosítóval rendelkező) szekció választható: régen a mentetlen szekciók 0 azonosítója
@@ -68,6 +72,9 @@
         public TestQuestion question { get; set; } = new();
         [Parameter]
         public List<Section> sections { get; set; } = new();
+        /// <summary>A feladat variánscsoportjának mérete (1 = nincs változata).</summary>
+        [Parameter]
+        public int VariantCount { get; set; } = 1;
         [Parameter]
         public EventCallback<TestQuestion> questionChanged { get; set; }
         [Parameter]

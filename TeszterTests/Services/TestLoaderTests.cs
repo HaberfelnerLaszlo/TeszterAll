@@ -68,6 +68,7 @@ namespace TeszterTests.Services
                 var p when p == $"/TUser/Tests/{_me}" => StubHttpHandler.Json(HttpStatusCode.OK, MyOpenTests),
                 var p when p == $"/TUser/Ready/{_me}" => StubHttpHandler.Json(HttpStatusCode.OK, MyReadyTests),
                 var p when p.StartsWith("/TUser/Test/") => StubHttpHandler.Json(HttpStatusCode.OK, Questions),
+                var p when p.StartsWith("/TUser/Answered/") => StubHttpHandler.Json(HttpStatusCode.OK, Questions),
                 "/Test/7" => StubHttpHandler.Json(HttpStatusCode.OK, """{"id":7,"title":"Dolgozat","testQuestions":[],"testUsers":[]}"""),
                 "/Tq/Test/7" => StubHttpHandler.Json(HttpStatusCode.OK, """[{"id":1,"testId":7},{"id":2,"testId":7}]"""),
                 "/TUser/TUsers/7" => StubHttpHandler.Json(HttpStatusCode.OK, """[{"id":3,"testId":7,"userId":"6f1c4f0e-8f5d-4a52-9d0f-2f0d8b1a1c11"}]"""),
@@ -136,6 +137,7 @@ namespace TeszterTests.Services
 
             Assert.Equal(TestLoader.NotYours, loaded.Error);
             Assert.DoesNotContain(_http.Requests, r => r.Uri.Contains("/TUser/Test/99"));
+            Assert.DoesNotContain(_http.Requests, r => r.Uri.Contains("/TUser/Answered/99"));
         }
 
         // A Teams-link (/start/{tesztId}) a diák saját listájából dolgozik; a teljes teszt (Test/{id}) tanári végpont lett.
