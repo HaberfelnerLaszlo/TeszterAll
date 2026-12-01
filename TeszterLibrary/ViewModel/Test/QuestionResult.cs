@@ -34,6 +34,14 @@
         /// A tanuló által megnyitott segítségek (gyakorló tesztben), a megnyitás sorrendjében.
         /// </summary>
         public List<HelperView> OpenedHelpers { get; set; } = new();
+        /// <summary>
+        /// A tanulónak kiadott kérdés azonosítója (variánscsoportnál a kapott változat).
+        /// </summary>
+        public Guid? QuestionId { get; set; }
+        /// <summary>
+        /// A tanulónak kiadott kérdés szövege (variánscsoportnál eltérhet a tesztkérdésétől); üres = a tesztkérdésé.
+        /// </summary>
+        public string? QuestionText { get; set; }
 
     }
 }

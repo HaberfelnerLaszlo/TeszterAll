@@ -39,8 +39,8 @@
                 <thead>
                     <tr>
                         <th>Szekció</th>
-                        <th>Max előfordulás</th>
-                        <th>tesztenként az előfordulás</th>
+                        <th>Kérdések a szekcióban</th>
+                        <th>Tanulónként kiadott kérdés (0 = mind)</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -48,11 +48,12 @@
                     {
                         foreach (var item in sections)
                         {
+                            var max = questionCounts.GetValueOrDefault(item.Id);
                             <tr>
                                 <td>@item.Name</td>
-                                <td>@item.TestId</td>
+                                <td>@max</td>
                                 <td>
-                                    <FluentNumberInput TValue="int" Min="1" Max="@item.TestId" @bind-Value="@item.Count" />
+                                    <FluentNumberInput TValue="int" Min="0" Max="@max" @bind-Value="@item.Count" aria-label="@($"{item.Name}: kiadott kérdések száma")" />
                                 </td>
                             </tr>
                         }
@@ -97,6 +98,8 @@
     private bool  AssigmentCreated = false;//BtnDidabled = false,
     //private GraphServiceClient? graph;
     string message = string.Empty;
+    // Szekció azonosító → a szekcióhoz rendelt kérdések száma. Régen a szekció TestId-jába számolt, és így is mentette.
+    private Dictionary<int, int> questionCounts = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -124,8 +127,8 @@
             }
             if (sections is not null && sections.Count > 0)
             {
-                sections.ForEach(s => s.TestId = 0);
-                Teszt.TestQuestions.ForEach((q) => sections.FirstOrDefault(s => s.Id == q.SectionId).TestId += 1);
+                questionCounts = (Teszt.TestQuestions ?? new()).Where(q => q.SectionId != 0)
+                    .GroupBy(q => q.SectionId).ToDictionary(g => g.Key, g => g.Count());
             }
             else
             {
@@ -211,11 +214,14 @@
         Teszt.IsPublished = true;
         if (sections is not null)
         {
-            sections.ForEach(async s =>
+            foreach (var s in sections)
             {
                 s.TestId = Teszt.Id;
-                await seService.UpdateSectionAsync(s);
-            });
+                if (await seService.UpdateSectionAsync(s) is null)
+                {
+                    toastService.ShowWarning($"{s.Name} szekció mentése sikertelen, hiba: {seService.ErrorMessage}");
+                }
+            }
         }
         var response = await tService.UpdateTestAsync(Teszt);
         if (response != null)

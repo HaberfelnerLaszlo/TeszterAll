@@ -81,8 +81,12 @@
         questionResult.Clear();
         foreach (var tq in TestQuestions)
         {
-            ViewResult result = new ViewResult(tq.Question.Text, tq.Question.QType,tq.Score, userResult.UserAnswers.Where(r => r.TestQuestionId == tq.Id).ToList(), userResult.NoDecided);
-            questionResult.Add(result);
+            // Variánscsoportnál a tanuló más-más változatot kaphatott: változatonként külön kártya a kapott szöveggel.
+            foreach (var variant in userResult.UserAnswers.Where(r => r.TestQuestionId == tq.Id)
+                         .GroupBy(r => string.IsNullOrEmpty(r.QuestionText) ? tq.Question.Text : r.QuestionText))
+            {
+                questionResult.Add(new ViewResult(variant.Key, tq.Question.QType, tq.Score, variant.ToList(), userResult.NoDecided));
+            }
         }
     }
     private record ViewResult(string QText, QuestionType Type,int QScore, List<QuestionResult> ViewAnswers, List<int>? NoDecided);

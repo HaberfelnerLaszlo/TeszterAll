@@ -43,6 +43,10 @@ namespace TeszterLibrary.Model
 		/// A válaszok -> ez volt! ; -vel elválasztva lesznek mentve.
 		/// </summary>
 		public List<TestAnswer>? Answers { get; set; }
+		/// <summary>
+		/// A tanulónak kiadott kérdés (variánscsoportnál a kapott változat). Üres = a tesztkérdés kérdése (régi válaszok).
+		/// </summary>
+		public Guid? QuestionId { get; set; }
 		//[NotMapped]
 		//public TestQuestion? TestQuestion { get; set; }
 	}

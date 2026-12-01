@@ -79,7 +79,8 @@ namespace TeszterWeb.Services
                 || (await testUsers.GetTests(me) ?? []).Any(t => t.TestUserId == testUserId);
             if (!owned) return Loaded<List<QuestionView>>.Fail(NotYours);
 
-            var questions = await testUsers.GetTestQuestions(testUserId);
+            // A ténylegesen megválaszolt kérdések (szekciós tesztben próbálkozásonként más, variánsnál a kapott változat).
+            var questions = await testUsers.GetAnsweredQuestions(testUserId);
             return questions is null
                 ? Loaded<List<QuestionView>>.Fail(Message(testUsers.ErrorMessage, "Nem sikerült lekérni az eredményeidet."))
                 : Loaded<List<QuestionView>>.Success(questions);

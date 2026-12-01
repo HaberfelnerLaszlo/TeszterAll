@@ -82,6 +82,11 @@ namespace TeszterLibrary.Model
         public string Origin { get; set; } = String.Empty;
         [NotMapped]
         public bool IsDraft => Status == QuestionStatus.Draft;
+        /// <summary>
+        /// Variánscsoport: ugyanannak a feladatnak a változatai közös azonosítóval. A tesztben a tanuló a csoport egyik
+        /// változatát kapja. Csak a variáns-végpontok változtatják (Variáns készítése / Kivétel a csoportból).
+        /// </summary>
+        public Guid? VariantGroupId { get; set; }
 	}
 	public enum QuestionType {All,SC,MC,TF,Open,Seq,Pair,Comp,Komp }
 	/// <summary>A kérdés állapota (a szerver Data.QuestionStatus-ával egyezik).</summary>

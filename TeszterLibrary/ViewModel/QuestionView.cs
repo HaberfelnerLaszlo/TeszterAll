@@ -9,6 +9,10 @@ namespace TeszterLibrary.ViewModel
         /// </summary>
         public int TestQuestionId { get; set; }
         /// <summary>
+        /// A kiadott kérdés azonosítója (variánscsoportnál a tanuló változata). Csak az eredmény-nézetben kitöltött.
+        /// </summary>
+        public Guid? QuestionId { get; set; }
+        /// <summary>
         /// Kérdés szövege.
         /// </summary>
         public string QuestionText { get; set; } = string.Empty;

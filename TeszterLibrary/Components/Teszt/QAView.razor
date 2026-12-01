@@ -6,9 +6,17 @@
         <FluentStack>
             <FluentNumberInput style="width:60px" @bind-Value="question.Score" Label="Pontszám:" />
             <FluentNumberInput style="width:70px" @bind-Value="question.Time" Step="5" Label="Idő:" />
+            @if (VariantCount > 1)
+            {
+                <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Brand" Content="@($"{VariantCount} variáns")" Title="@($"Tanulónként a {VariantCount} változat egyike kerül ki (a pontszám és az idő az itt megadott)")" />
+            }
             @if (sections.Count > 0)
             {
-                <FluentCombobox Items="sections" TOption="Section" TValue="Section" OptionText="@(s => s?.Name ?? string.Empty)" ValueChanged="@((Section? e) => SectionChanged(e!))" />
+                @* Csak mentett (azonosítóval rendelkező) szekció választható: régen a mentetlen szekciók 0 azonosítója
+                   került a kérdésre, és a meglévő hozzárendelés sem látszott. *@
+                <FluentSelect Items="SectionOptions" TOption="Section" TValue="string" Label="Szekció:" Style="min-width:140px"
+                              OptionText="@(s => s?.Name ?? string.Empty)" OptionValue="@(s => s?.Id.ToString())"
+                              Value="@question.SectionId.ToString()" ValueChanged="@((string? v) => SectionChanged(v))" />
             }
             <FluentButton IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size20.Delete())"
                           Title="Törlés"
@@ -64,6 +72,9 @@
         public TestQuestion question { get; set; } = new();
         [Parameter]
         public List<Section> sections { get; set; } = new();
+        /// <summary>A feladat variánscsoportjának mérete (1 = nincs változata).</summary>
+        [Parameter]
+        public int VariantCount { get; set; } = 1;
         [Parameter]
         public EventCallback<TestQuestion> questionChanged { get; set; }
         [Parameter]
@@ -119,12 +130,11 @@
             //}
             return base.OnInitializedAsync();
         }
-        private void SectionChanged(Section arg)
+        private IEnumerable<Section> SectionOptions
+            => sections.Where(s => s.Id > 0).Prepend(new Section { Id = 0, Name = "(nincs)" });
+        private void SectionChanged(string? value)
         {
-            if (arg is not null)
-            {
-                question.SectionId = arg.Id;
-            }
+            question.SectionId = int.TryParse(value, out var id) && sections.Any(s => s.Id == id) ? id : 0;
         }
         private void Check(List<AnswerView>? answerView)
         {

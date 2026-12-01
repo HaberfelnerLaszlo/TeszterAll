@@ -18,7 +18,7 @@
         }
     </FluentStack>
     <hr/>
-    foreach (var actualq in questions)
+    foreach (var actualq in shown)
     {
         <FluentCard>
             @if (actualq.QuestionType == QuestionType.Comp)
@@ -80,6 +80,9 @@ else
 @code {
     [Parameter] public int i { get; set; } = 0; //TestUserId
     List<QuestionView> questions = new();
+    // Az aktuális próbálkozásban megválaszolt kérdések (szekciós tesztben próbálkozásonként más kérdések, variánsnál
+    // más változat lehet).
+    List<QuestionView> shown = new();
     List<TestQuestionUser> testQuestionUsers = new();
     bool noError = true;
     int max = 1, actual=1;
@@ -147,15 +150,19 @@ else
     }
     void ActualQuestion(int i)
     {
+        shown = new();
         if (testQuestionUsers.Count > 0)
         {
             foreach (var tqu in testQuestionUsers.Where(t => t.ReplacedNumber == i))
             {
-                var actualQ = questions.First(q => q.TestQuestionId == tqu.TestQuestionId);
+                var actualQ = questions.FirstOrDefault(q => q.TestQuestionId == tqu.TestQuestionId && (tqu.QuestionId is null || q.QuestionId is null || q.QuestionId == tqu.QuestionId));
+                if (actualQ is null) continue;
+                shown.Add(actualQ);
                 actualQ.Score = tqu.Score;
                 tqu.Answers!.ForEach(tqa =>
                 {
-                    var actualA = actualQ.Answers!.First(a => a.AnswerId == tqa.AnswerId);
+                    var actualA = actualQ.Answers!.FirstOrDefault(a => a.AnswerId == tqa.AnswerId);
+                    if (actualA is null) return;
                     actualA.Result = tqa.Result;
                     if (actualQ.QuestionType == QuestionType.Komp)
                     {
