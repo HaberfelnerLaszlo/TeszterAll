@@ -12,7 +12,19 @@
 <form @onsubmit:preventDefault="true">
     @foreach (var item in s)
     {
-        if (item.Contains(" = "))
+        if (Assignment.IsChoice && item.Trim() == "?")
+        {
+            @* Választás (pl. törtek összehasonlítása): a " ? " helyén a lehetőségek gombként; kattintásra elküldi. *@
+            <span class="choices" role="group" aria-label="Válassz">
+                @foreach (var choice in Assignment.Choices)
+                {
+                    var c = choice;
+                    <button type="button" class="choice @(Assignment.Result == c ? "selected" : "")" aria-pressed="@(Assignment.Result == c ? "true" : "false")"
+                            disabled="@(sending || IsChecked)" @onclick="@(() => Choose(c))">@c</button>
+                }
+            </span>
+        }
+        else if (!Assignment.IsChoice && IsAnswerSlot(item))
         {
             <span>@SafeHtml.MarkupWithSvg(item) </span>
             @if (Fraction)
@@ -48,7 +60,10 @@
     }
 </form>
 </div>
+ @if (!Assignment.IsChoice)
+{
 <FluentButton Appearance="ButtonAppearance.Primary" Size="ButtonSize.Large" Class="send" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size20.Send())" Disabled="@(sending || IsChecked)" Loading="sending" OnClick="@(()=>Sending())">Küldés</FluentButton>
+}
 
 @code
 {
@@ -63,7 +78,21 @@
 	int shownOperationId;
 	bool sending;
 	/// <summary>Törtes válasz kell: a lecke egésze (IsFraction) vagy csak ez a feladat (gyakorló tesztben vegyesen).</summary>
-	bool Fraction => IsFraction || Assignment.IsFraction;
+	bool Fraction => !Assignment.IsChoice && (IsFraction || Assignment.IsFraction || Assignment.AnswerKind == 2);
+
+	/// <summary>
+	/// A válaszmező helye: az új generátoroknál (AnswerKind &gt; 0) pontosan a Ł…Ł közötti " = " rész, mert a feladat szövegében
+	/// (pl. "3/4 = □/8") is lehet egyenlőségjel; a régieknél bármely " = "-t tartalmazó rész, ahogy eddig.
+	/// </summary>
+	bool IsAnswerSlot(string item) => Assignment.AnswerKind == 0 ? item.Contains(" = ") : item.Trim() == "=";
+
+	/// <summary>Választós feladat: a gomb értéke a válasz, azonnal megy.</summary>
+	private async Task Choose(string choice)
+	{
+		if (sending || IsChecked) return;
+		Assignment.Result = choice;
+		await Sending();
+	}
 	protected override void OnParametersSet()
 	{
 		s = Assignment.Sequence.Split('Ł');
