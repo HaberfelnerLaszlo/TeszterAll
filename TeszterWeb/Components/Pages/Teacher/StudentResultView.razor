@@ -1,7 +1,6 @@
 ﻿@page "/StudentResult/{id}/{name}"
 @inject MathService mService
 @inject NavigationManager NavigationManager
-@inject PageHistoryState PageHistoryState
 <h4>@Name eredménye</h4>
 <StudentResult studentViews="resultStudentViews" Click="ViewTask"></StudentResult>
 @if (helperUsages.Count > 0)
@@ -14,10 +13,7 @@
 		}
 	</ul>
 }
-@if (PageHistoryState.CanGoBack())
-{
-	<a href="@PageHistoryState.GetGoBackPage()">Vissza</a>
-}
+<BackLink Fallback="/ClassResult" />
 @code {
 	[Parameter] public string Id { get; set; }
 	[Parameter] public string  Name { get; set; }

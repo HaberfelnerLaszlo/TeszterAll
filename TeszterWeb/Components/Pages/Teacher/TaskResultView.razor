@@ -1,12 +1,8 @@
 ﻿@page "/TaskResult/{id:int}/{name}"
 @inject MathService mService
-@inject PageHistoryState PageHistoryState
 <h4>@Name eredménye</h4>
 <TaskResult taskViews="resultTaskViews"/>
-@if (PageHistoryState.CanGoBack())
-{
-	<a href="@PageHistoryState.GetGoBackPage()">Vissza</a>
-}
+<BackLink Fallback="/ClassResult" />
 @code {
 	[Parameter] public int Id { get; set; }   // :int megkötés: nem szám útvonalra 404, nem kivétel
 	[Parameter] public string  Name { get; set; }

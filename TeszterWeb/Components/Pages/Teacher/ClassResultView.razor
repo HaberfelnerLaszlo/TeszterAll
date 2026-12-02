@@ -3,7 +3,7 @@
 @inject GraphService graphService
 @inject GlobalData data
 @inject MathService mService
-@inject PageHistoryState PageHistoryState
+@inject TeszterWeb.Services.ClassResultState State
 @inject IToastService toastService
 @inject ILogger<ClassResultView> _logger
 <PageHeader Title="Matek gyakorlás eredményei" Description="Válassz csoportot a tanulók haladásának áttekintéséhez.">
@@ -13,7 +13,7 @@
 </PageHeader>
 <FluentCard Class="section">
     <FluentStack Orientation="Microsoft.FluentUI.AspNetCore.Components.Orientation.Horizontal" VerticalAlignment="VerticalAlignment.Bottom" Wrap="true">
-        <FluentSelect TOption="Microsoft.Graph.Models.EducationClass" TValue="string" Items="Groups" Label="Csoport" Width="280px" OptionText="@(i => i?.DisplayName ?? string.Empty)" OptionValue="@(i => i?.Id)" ValueChanged="@((string? id) => SelectGroup(id ?? string.Empty))" Placeholder="Válassz csoportot..."></FluentSelect>
+        <FluentSelect TOption="Microsoft.Graph.Models.EducationClass" TValue="string" Items="Groups" Label="Csoport" Width="280px" OptionText="@(i => i?.DisplayName ?? string.Empty)" OptionValue="@(i => i?.Id)" Value="@State.GroupId" ValueChanged="@((string? id) => SelectGroup(id ?? string.Empty))" Placeholder="Válassz csoportot..."></FluentSelect>
         <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size20.ChartMultiple())" OnClick="ViewResult" Disabled="ResultMembers.Count==0">Eredmények megtekintése</FluentButton>
     </FluentStack>
 </FluentCard>
@@ -52,13 +52,12 @@
 @code {
     private List<Microsoft.Graph.Models.EducationClass> Groups = new List<Microsoft.Graph.Models.EducationClass>();
     private string UserId;
-    private string SelectGroupId = string.Empty, StudentName;
-    private List<Student> Members = new List<Student>();
-    private List<Student> ResultMembers = new List<Student>();
+    // A választások a ClassResultState-ben vannak: egy tanuló eredményéből visszalépve megmaradnak.
+    private List<ClassResultMember> Members => State.Members;
+    private List<ClassResultMember> ResultMembers => State.ResultMembers;
     private List<HasLesson> hasLessons = new();
-    private Student lastdropped { get; set; }
-    private bool BtnDidabled = false;
-    private List<ResultClassView> resultClassViews = new();
+    private bool BtnDidabled { get => State.AllSelected; set => State.AllSelected = value; }
+    private List<ResultClassView> resultClassViews { get => State.Results; set => State.Results = value; }
     protected override void OnInitialized() => data.Title = "Matek gyakorlás eredményei";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -89,8 +88,12 @@
     }
     private async Task SelectGroup(string id)
     {
+        // A visszaállított csoportra (visszalépés után) ne töltsön újra: elveszne a kiválasztás.
+        if (id == State.GroupId && Members.Count + ResultMembers.Count > 0) return;
         Members.Clear();
-        SelectGroupId = id;
+        hasLessons.Clear();
+        State.GroupId = id;
+        resultClassViews = new();
         try
         {
             if (id != null)
@@ -105,10 +108,11 @@
                 foreach (var item in members)
                 {
                     if (item.Id.ToGuidOrNull() is not Guid studentId) continue;
-                    Members.Add(new Student() { DisplayName = item.DisplayName ?? "Ismeretlen Tanuló", Id = studentId });
+                    Members.Add(new ClassResultMember() { DisplayName = item.DisplayName ?? "Ismeretlen Tanuló", Id = studentId });
                     hasLessons.Add(new() { StudentId = studentId, HasCourse = false });
                 }
-                hasLessons = await mService.HasLessons(hasLessons);
+                // Ha az API nem válaszol, null jön: üres listával megy tovább (régen a következő csoportváltás összeomlott).
+                hasLessons = await mService.HasLessons(hasLessons) ?? new();
                 foreach (var item in hasLessons.DistinctBy(l => l.StudentId).Where(l => l.HasCourse).ToList())
                 {
                     var member = Members.FirstOrDefault(m => m.Id == item.StudentId);
@@ -165,15 +169,8 @@
     }
     private void ViewStudent(Guid studentId)
     {
-        PageHistoryState.AddPageToHistory("/ClassResult");
         var name = resultClassViews.Find(c => c.StudentId == studentId).StudentName;
         NavigationManager.NavigateTo($"/StudentResult/{studentId.ToString()}/{name}");
-    }
-    private record Student()
-    {
-        public Guid Id { get; set; }
-        public string DisplayName { get; set; }
-        public string Style { get; set; } = "NoLesson";
     }
     private void ListOneRemove(FluentSortableListEventArgs args)
     {

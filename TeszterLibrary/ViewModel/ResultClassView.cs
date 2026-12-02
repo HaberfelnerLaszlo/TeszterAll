@@ -23,5 +23,9 @@
 		public bool InProgress { get; set; }
 		/// <summary>Hány napja válaszolt utoljára; null, ha még egyszer sem (régen ilyenkor kimaradt a listából).</summary>
 		public int? LastActive { get; set; }
+		/// <summary>A tanuló megjelenített XP-je (mint a saját haladás-oldalán: a legutóbbi lánc nullázása után).</summary>
+		public int Xp { get; set; }
+		/// <summary>Az XP-hez tartozó szint.</summary>
+		public int Level { get; set; }
 	}
 }

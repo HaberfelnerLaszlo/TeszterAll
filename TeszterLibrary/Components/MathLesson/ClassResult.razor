@@ -23,6 +23,11 @@
             </span>
             <span class="result-row__meta">
                 <span class="result-row__badges">
+                    @* A szint 1-től indul; 0 = a régi API nem küldi (a kliens hamarabb élesedhet), ilyenkor nem mutatjuk. *@
+                    @if (row.Level > 0)
+                    {
+                        <FluentBadge Appearance="BadgeAppearance.Filled" Color="BadgeColor.Brand" Content="@($"{row.Level}. szint · {row.Xp} XP")" />
+                    }
                     <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Success" Content="@($"Befejezve: {row.Complet}")" />
                     <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Danger" Content="@($"Visszalépés: {row.Back}")" />
                     <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Informative" Content="@($"Hátra: {row.NoComplet}")" />
