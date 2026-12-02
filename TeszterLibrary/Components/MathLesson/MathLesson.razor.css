@@ -30,3 +30,36 @@ i, svg
 .center{
     text-align:center;
 }
+/* Választás (pl. törtek összehasonlítása: <, =, >) */
+.choices {
+    display: inline-flex;
+    gap: 8px;
+    margin: 0 8px;
+    vertical-align: middle;
+}
+
+.choice {
+    min-width: 2.4em;
+    padding: 4px 10px;
+    font-size: 1em;
+    font-weight: 700;
+    border-radius: 8px;
+    border: 2px solid var(--colorNeutralStroke1);
+    background: var(--colorNeutralBackground1);
+    color: var(--colorNeutralForeground1);
+    cursor: pointer;
+}
+
+.choice:hover:not(:disabled) {
+    border-color: var(--colorBrandStroke1);
+}
+
+.choice.selected {
+    background: var(--colorBrandBackground);
+    border-color: var(--colorBrandBackground);
+    color: var(--colorNeutralForegroundOnBrand);
+}
+
+.choice:disabled {
+    cursor: default;
+}

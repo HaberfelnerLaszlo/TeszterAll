@@ -39,5 +39,7 @@
 		/// <summary>A feladat szövege, a válasz helyén "?"-lel.</summary>
 		public string Text { get; set; } = string.Empty;
 		public string Outcome { get; set; } = string.Empty;
+		/// <summary>A generátor saját képe (tört-rajz, számegyenes), ha van.</summary>
+		public string Html { get; set; } = string.Empty;
 	}
 }

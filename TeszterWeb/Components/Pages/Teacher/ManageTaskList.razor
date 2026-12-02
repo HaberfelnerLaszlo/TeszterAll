@@ -70,6 +70,7 @@ else
                                 <option value="TimeUnits">Időmértékegységek</option>
                                 <option value="Proportion">Arányosság</option>
                                 <option value="Divisibility">Oszthatóság (lnko, lkkt, maradék)</option>
+                                <option value="FractionSkill">Törtek: egyszerűsítés, bővítés, összehasonlítás, rajz, számegyenes</option>
                             </select>
                         </label>
 
@@ -278,6 +279,56 @@ else
                                     </label>
                                 </div>
                                 break;
+
+                            case "FractionSkill":
+                                <div class="grid">
+                                    <label>
+                                        Feladat
+                                        <select @bind="fractionSkill.Mode">
+                                            <option value="simplify">Egyszerűsítés (hiányzó számláló/nevező)</option>
+                                            <option value="expand">Bővítés (hiányzó számláló/nevező)</option>
+                                            <option value="compare">Összehasonlítás (&lt;, =, &gt;)</option>
+                                            <option value="picture">Rajzról a tört</option>
+                                            <option value="numberline">Számegyenesről a tört</option>
+                                        </select>
+                                    </label>
+                                    <label>@MaxLabel
+                                        <input type="number" min="2" max="100" @bind="fractionSkill.MaxDenominator" /></label>
+                                    <label class="check"><input type="checkbox" @bind="fractionSkill.Improper" /> @ImproperLabel</label>
+                                </div>
+                                @if (fractionSkill.Mode is "simplify" or "expand")
+                                {
+                                    <div class="ops" role="group" aria-label="Mi hiányzik">
+                                        Hiányzik:
+                                        <label class="check"><input type="checkbox" checked="@fractionSkill.Missing.Contains("numerator")" @onchange="@(e => Toggle(fractionSkill.Missing, "numerator", (bool)e.Value!))" /> számláló</label>
+                                        <label class="check"><input type="checkbox" checked="@fractionSkill.Missing.Contains("denominator")" @onchange="@(e => Toggle(fractionSkill.Missing, "denominator", (bool)e.Value!))" /> nevező</label>
+                                    </div>
+                                }
+                                else if (fractionSkill.Mode == "compare")
+                                {
+                                    <div class="ops" role="group" aria-label="Összehasonlítás fajtái">
+                                        Fajta:
+                                        <label class="check"><input type="checkbox" checked="@fractionSkill.Compare.Contains("sameDenominator")" @onchange="@(e => Toggle(fractionSkill.Compare, "sameDenominator", (bool)e.Value!))" /> azonos nevező</label>
+                                        <label class="check"><input type="checkbox" checked="@fractionSkill.Compare.Contains("sameNumerator")" @onchange="@(e => Toggle(fractionSkill.Compare, "sameNumerator", (bool)e.Value!))" /> azonos számláló</label>
+                                        <label class="check"><input type="checkbox" checked="@fractionSkill.Compare.Contains("different")" @onchange="@(e => Toggle(fractionSkill.Compare, "different", (bool)e.Value!))" /> különböző</label>
+                                    </div>
+                                    <p class="hint">A feladatok kb. 15%-a egyenlő értékű pár (pl. 2/3 és 4/6). A tanuló a &lt;, =, &gt; gombok egyikével válaszol.</p>
+                                }
+                                else if (fractionSkill.Mode == "picture")
+                                {
+                                    <div class="ops" role="group" aria-label="Alakzatok">
+                                        Alakzat:
+                                        <label class="check"><input type="checkbox" checked="@fractionSkill.Shapes.Contains("circle")" @onchange="@(e => Toggle(fractionSkill.Shapes, "circle", (bool)e.Value!))" /> kör</label>
+                                        <label class="check"><input type="checkbox" checked="@fractionSkill.Shapes.Contains("bar")" @onchange="@(e => Toggle(fractionSkill.Shapes, "bar", (bool)e.Value!))" /> csík</label>
+                                        <label class="check"><input type="checkbox" checked="@fractionSkill.Shapes.Contains("grid")" @onchange="@(e => Toggle(fractionSkill.Shapes, "grid", (bool)e.Value!))" /> rács</label>
+                                    </div>
+                                    <p class="hint">Legfeljebb 24 rész. Bármely egyenlő értékű tört elfogadott (pl. 2/4 helyett 1/2).</p>
+                                }
+                                else
+                                {
+                                    <p class="hint">Feladatonként egy számegyenes egy jelölt ponttal; legfeljebb 12 osztás egységenként. Bármely egyenlő értékű tört elfogadott.</p>
+                                }
+                                break;
                         }
                     </fieldset>
                 }
@@ -333,7 +384,17 @@ else
                         <ul>
                             @foreach (var s in samples)
                             {
-                                <li><span class="text">@s.Text</span> <span class="answer">→ @s.Outcome</span></li>
+                                <li>
+                                    @if (!string.IsNullOrWhiteSpace(s.Html))
+                                    {
+                                        <span class="sampleImage">@SafeHtml.MarkupWithSvg(s.Html)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text">@s.Text</span>
+                                    }
+                                    <span class="answer">→ @s.Outcome</span>
+                                </li>
                             }
                         </ul>
                     </div>
@@ -408,6 +469,27 @@ else
         public List<string> Kinds { get; set; } = ["direct"];
         public int Max { get; set; } = 12;
     }
+    private sealed class FractionSkillForm
+    {
+        public string Mode { get; set; } = "simplify";
+        public int MaxDenominator { get; set; } = 12;
+        public bool Improper { get; set; }
+        public List<string> Missing { get; set; } = ["numerator", "denominator"];
+        public List<string> Shapes { get; set; } = ["circle", "bar", "grid"];
+        public List<string> Compare { get; set; } = ["sameDenominator", "sameNumerator", "different"];
+    }
+    private string MaxLabel => fractionSkill.Mode switch
+    {
+        "picture" => "Részek száma legfeljebb",
+        "numberline" => "Egység osztása legfeljebb",
+        _ => "Legnagyobb nevező",
+    };
+    private string ImproperLabel => fractionSkill.Mode switch
+    {
+        "picture" => "1-nél nagyobb is (több alakzat)",
+        "numberline" => "0–2 vagy 0–3 számegyenes",
+        _ => "1-nél nagyobb tört is",
+    };
     private sealed class DivisibilityForm
     {
         public List<string> Modes { get; set; } = ["gcd"];
@@ -453,6 +535,7 @@ else
     private TimeUnitsForm timeUnits = new();
     private ProportionForm proportion = new();
     private DivisibilityForm divisibility = new();
+    private FractionSkillForm fractionSkill = new();
     private List<TopicSampleView> samples = new();
     private string filter = string.Empty, error = string.Empty;
     private bool busy;
@@ -539,6 +622,7 @@ else
         timeUnits = new();
         proportion = new();
         divisibility = new();
+        fractionSkill = new();
         error = string.Empty;
         if (edit is null || string.IsNullOrWhiteSpace(edit.GeneratorParams)) return;
         try
@@ -556,6 +640,7 @@ else
                 case "TimeUnits": timeUnits = JsonSerializer.Deserialize<TimeUnitsForm>(edit.GeneratorParams, Json) ?? new(); break;
                 case "Proportion": proportion = JsonSerializer.Deserialize<ProportionForm>(edit.GeneratorParams, Json) ?? new(); break;
                 case "Divisibility": divisibility = JsonSerializer.Deserialize<DivisibilityForm>(edit.GeneratorParams, Json) ?? new(); break;
+                case "FractionSkill": fractionSkill = JsonSerializer.Deserialize<FractionSkillForm>(edit.GeneratorParams, Json) ?? new(); break;
                 case "Template":
                     template = JsonSerializer.Deserialize<TemplateForm>(edit.GeneratorParams, Json) ?? new();
                     templateVars = [.. template.Variables.Select(kv => new VariableRow { Name = kv.Key, From = kv.Value.From, To = kv.Value.To, Step = kv.Value.Step })];
@@ -602,6 +687,7 @@ else
         "TimeUnits" => JsonSerializer.Serialize(timeUnits, Json),
         "Proportion" => JsonSerializer.Serialize(proportion, Json),
         "Divisibility" => JsonSerializer.Serialize(divisibility, Json),
+        "FractionSkill" => JsonSerializer.Serialize(fractionSkill, Json),
         "Template" => JsonSerializer.Serialize(new TemplateForm
         {
             Text = template.Text,

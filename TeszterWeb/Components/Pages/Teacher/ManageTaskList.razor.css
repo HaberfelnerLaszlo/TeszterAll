@@ -250,3 +250,11 @@ legend {
         .vars input.name {
             width: 3em;
         }
+
+/* Tört-rajz és számegyenes az előnézetben */
+.samples .sampleImage {
+    display: inline-block;
+    vertical-align: middle;
+    max-width: 100%;
+    overflow-x: auto;
+}
