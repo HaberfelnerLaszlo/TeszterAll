@@ -1,0 +1,27 @@
+@* „Vissza” a böngésző előzményei szerint: oda tér vissza, ahonnan a felhasználó jött. Ha nincs hova (közvetlenül megnyitott
+   oldal), a Fallback címre visz. Régen a PageHistoryState csak egy bejegyzést kapott, így rossz lapra (vagy sehová) vitt. *@
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+<a href="@Fallback" class="back-link" @onclick="GoBack" @onclick:preventDefault="true">Vissza</a>
+@code {
+	public const string ModulePath = "./_content/TeszterLibrary/JS/backLink.js";
+
+	/// <summary>Ide visz, ha a böngészőben nincs előző oldal.</summary>
+	[Parameter] public string Fallback { get; set; } = "/";
+
+	private IJSObjectReference? module;
+
+	private async Task GoBack()
+	{
+		module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModulePath);
+		await module.InvokeVoidAsync("goBack", Fallback);
+	}
+
+	public async ValueTask DisposeAsync()
+	{
+		if (module is null) return;
+		try { await module.DisposeAsync(); }
+		catch (JSDisconnectedException) { }
+	}
+}
