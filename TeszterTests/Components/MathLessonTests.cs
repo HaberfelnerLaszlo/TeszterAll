@@ -96,5 +96,22 @@ namespace TeszterTests.Components
 			Assert.NotNull(form.Children[0].QuerySelector("svg"));
 			Assert.Equal("=", form.Children[1].TextContent.Trim());
 		}
+
+		/// <summary>A feladat szövege (bekezdés) külön, teljes szélességű sor a kép fölött; régen a kép mellé került.</summary>
+		[Fact]
+		public void Task_text_gets_its_own_row_above_the_picture()
+		{
+			var cut = Render(new OperationView
+			{
+				OperationId = 12,
+				Sequence = "<p>Hányad részét színeztük be? Add meg törtben!</p><svg width=\"10\" height=\"10\"></svg> Ł = Ł",
+				AnswerKind = 2,
+			}, [], fraction: true);
+
+			var items = cut.Find("form.task-line").Children.Select(e => e.TagName.ToLowerInvariant() + "." + e.ClassName).ToList();
+			Assert.Equal(["div.prompt", "span.part", "span.part", "div.fraction"], items);
+			Assert.Equal("Hányad részét színeztük be? Add meg törtben!", cut.Find("div.prompt").TextContent);
+			Assert.NotNull(cut.FindAll("span.part")[0].QuerySelector("svg"));
+		}
 	}
 }
