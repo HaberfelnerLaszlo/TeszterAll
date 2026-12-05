@@ -16,6 +16,13 @@ i, svg
     align-items: center;
     gap: 0.25em;
 }
+/* A feladat szövege a sor teljes szélességében, külön sorban a kép és a válasz fölött. */
+.prompt {
+    flex-basis: 100%;
+}
+.prompt ::deep p {
+    margin: 0 0 0.25em;
+}
 .part {
     display: inline-flex;
     align-items: center;
