@@ -54,6 +54,10 @@ namespace TeszterLibrary.Services
         public async Task<T?> Put<T>(string uri, T t)
             => (await SendAsync<T>(HttpMethod.Put, uri, t)).Value;
 
+        /// <summary>PUT, ahol a válasz típusa eltér a küldött törzsétől.</summary>
+        public async Task<TResponse?> PutAs<TResponse>(string uri, object? body = null)
+            => (await SendAsync<TResponse>(HttpMethod.Put, uri, body)).Value;
+
         /// <summary>PUT törzs nélkül (pl. jóváhagyás); igaz, ha sikerült.</summary>
         public async Task<bool> PutEmpty(string uri)
             => (await SendAsync<object>(HttpMethod.Put, uri)).IsSuccess;

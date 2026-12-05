@@ -1,0 +1,159 @@
+@* Visszajelzés küldése (a fejléc FeedbackButton-ja nyitja). A képernyőképet a gomb készíti el a megnyitás előtt, hogy
+   a párbeszédablak ne kerüljön rá; a felhasználó dönti el, csatolja-e. A kontextust (oldal, verzió, böngésző) látja is,
+   mielőtt elküldi. Sikeres küldésnél a dialógus a létrehozott visszajelzéssel zárul. *@
+@using TeszterLibrary.Services.Images
+@inject FeedbackService feedbackService
+@inject IImageStorage imageStorage
+@inject IToastService toastService
+
+<FluentDialogBody>
+    <TitleTemplate>
+        <FluentStack VerticalAlignment="VerticalAlignment.Center">
+            <FluentIcon Value="@(new Icons.Regular.Size24.PersonFeedback())" Color="Microsoft.FluentUI.AspNetCore.Components.Color.Primary" />
+            <FluentText As="TextTag.H3" Size="TextSize.Size600" Weight="TextWeight.Semibold">Visszajelzés küldése</FluentText>
+        </FluentStack>
+    </TitleTemplate>
+    <ChildContent>
+        <div class="feedback-dialog">
+            <div class="feedback-dialog__categories" role="group" aria-label="A visszajelzés fajtája">
+                @foreach (var category in Categories)
+                {
+                    var selected = request.Category == category;
+                    <FluentButton Appearance="@(selected ? ButtonAppearance.Primary : ButtonAppearance.Outline)"
+                                  IconStart="@CategoryIcon(category)" aria-pressed="@(selected ? "true" : "false")"
+                                  OnClick="@(() => request.Category = category)">@category.Label()</FluentButton>
+                }
+            </div>
+
+            <FluentTextArea @bind-Value="request.Message" @bind-Value:after="ClearError" Label="@MessageLabel" Placeholder="@Placeholder"
+                            Rows="6" MaxLength="@FeedbackText.MaxMessageLength" Style="width:100%" />
+            <div class="feedback-dialog__counter">@(request.Message?.Length ?? 0) / @FeedbackText.MaxMessageLength</div>
+
+            @if (!string.IsNullOrEmpty(Screenshot))
+            {
+                <FluentCheckbox @bind-Value="attachScreenshot" Label="Képernyőkép csatolása az aktuális oldalról" />
+                @if (attachScreenshot)
+                {
+                    <a class="feedback-dialog__preview" href="@Screenshot" target="_blank" title="Nagyítás új lapon">
+                        <img src="@Screenshot" alt="A csatolandó képernyőkép előnézete" />
+                    </a>
+                }
+            }
+            else
+            {
+                <FluentMessageBar Intent="MessageBarIntent.Info">A képernyőkép most nem készült el; a visszajelzés kép nélkül is elküldhető.</FluentMessageBar>
+            }
+
+            <details class="feedback-dialog__context">
+                <summary>A hibakereséshez automatikusan csatolt adatok</summary>
+                <dl>
+                    <dt>Oldal</dt><dd>@(string.IsNullOrEmpty(Context.PageTitle) ? "–" : Context.PageTitle) (@Context.PageUrl)</dd>
+                    <dt>Verzió</dt><dd>@Context.AppVersion</dd>
+                    <dt>Böngésző</dt><dd>@Context.UserAgent</dd>
+                    <dt>Ablakméret</dt><dd>@Context.Viewport</dd>
+                </dl>
+                <p>A nevedet és a szerepkörödet is látja, aki a visszajelzést feldolgozza, hogy válaszolni tudjon.</p>
+            </details>
+
+            @if (!string.IsNullOrEmpty(error))
+            {
+                <FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar>
+            }
+        </div>
+    </ChildContent>
+    <ActionTemplate>
+        <FluentButton Appearance="ButtonAppearance.Primary" OnClick="SendAsync" Disabled="@(sending || string.IsNullOrWhiteSpace(request.Message))"
+                      IconStart="@(new Icons.Regular.Size20.Send())">@(sending ? "Küldés…" : "Küldés")</FluentButton>
+        <FluentButton Appearance="ButtonAppearance.Default" OnClick="CancelAsync" Disabled="@sending">Mégsem</FluentButton>
+    </ActionTemplate>
+</FluentDialogBody>
+
+@code {
+    private static readonly FeedbackCategory[] Categories = [FeedbackCategory.Bug, FeedbackCategory.Idea, FeedbackCategory.Question];
+
+    /// <summary>Az automatikusan csatolt adatok (oldal, verzió, böngésző). A kategória és az üzenet itt töltődik ki.</summary>
+    [Parameter] public FeedbackCreateRequest Context { get; set; } = new();
+
+    /// <summary>A gomb által előre elkészített képernyőkép (JPEG data URI), vagy null.</summary>
+    [Parameter] public string? Screenshot { get; set; }
+
+    [CascadingParameter] public IDialogInstance Dialog { get; set; } = default!;
+
+    private FeedbackCreateRequest request = new();
+    private bool attachScreenshot = true;
+    private bool sending;
+    private string? error;
+
+    protected override void OnInitialized() => request = new FeedbackCreateRequest
+    {
+        Category = FeedbackCategory.Bug,
+        PageUrl = Context.PageUrl,
+        PageTitle = Context.PageTitle,
+        AppVersion = Context.AppVersion,
+        UserAgent = Context.UserAgent,
+        Viewport = Context.Viewport,
+    };
+
+    private string MessageLabel => request.Category switch
+    {
+        FeedbackCategory.Bug => "Mi történt? Mit vártál helyette?",
+        FeedbackCategory.Idea => "Mi lenne a javaslatod?",
+        _ => "Mit szeretnél kérdezni?",
+    };
+
+    private string Placeholder => request.Category == FeedbackCategory.Bug
+        ? "Pl.: a „Mentés” gombra kattintva nem történik semmi a kérdés szerkesztésekor."
+        : string.Empty;
+
+    private static Icon CategoryIcon(FeedbackCategory category) => category switch
+    {
+        FeedbackCategory.Bug => new Icons.Regular.Size20.Bug(),
+        FeedbackCategory.Idea => new Icons.Regular.Size20.Lightbulb(),
+        _ => new Icons.Regular.Size20.QuestionCircle(),
+    };
+
+    private void ClearError() => error = null;
+
+    private async Task SendAsync()
+    {
+        if (sending) return;
+        request.Message = request.Message?.Trim() ?? string.Empty;
+        if (request.Message.Length == 0)
+        {
+            error = "Írd le röviden, miről szól a visszajelzés.";
+            return;
+        }
+
+        sending = true;
+        error = null;
+        try
+        {
+            request.ScreenshotUrl = null;
+            if (attachScreenshot && !string.IsNullOrEmpty(Screenshot))
+            {
+                var saved = await imageStorage.SaveDataUriAsync(Screenshot);
+                if (!saved.IsSuccess)
+                {
+                    error = $"A képernyőkép nem menthető ({saved.Error}). Vedd ki a pipát, és küldd el kép nélkül.";
+                    return;
+                }
+                request.ScreenshotUrl = saved.Url;
+            }
+
+            var created = await feedbackService.SendAsync(request);
+            if (created is null)
+            {
+                error = string.IsNullOrEmpty(feedbackService.ErrorMessage) ? "A visszajelzés nem ment el, próbáld újra később." : feedbackService.ErrorMessage;
+                return;
+            }
+            toastService.ShowSuccess("Köszönjük a visszajelzést! A válasz a „Visszajelzéseim” oldalon jelenik meg.");
+            await Dialog.CloseAsync(created);
+        }
+        finally
+        {
+            sending = false;
+        }
+    }
+
+    private Task CancelAsync() => Dialog.CancelAsync();
+}

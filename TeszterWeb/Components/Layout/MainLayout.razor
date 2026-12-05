@@ -18,6 +18,7 @@
                 <span class="app-header__title">· @data.Title</span>
             }
             <FluentSpacer />
+            <span class="app-header__action"><FeedbackButton /></span>
             <span class="app-header__action"><ThemeToggle /></span>
             <LoginDisplay />
         </div>
@@ -32,8 +33,8 @@
     </FluentLayoutItem>
     <FluentLayoutItem Area="LayoutArea.Footer">
         <div class="app-footer">
-            <span id="version">Verzió 1.0.2</span>
-            <FluentTooltip Anchor="version">2026.11.29</FluentTooltip>
+            <span id="version">Verzió @AppInfo.Version</span>
+            <FluentTooltip Anchor="version">@AppInfo.ReleaseDate</FluentTooltip>
         </div>
     </FluentLayoutItem>
 </FluentLayout>

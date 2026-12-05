@@ -1,0 +1,102 @@
+@* Visszajelzés gomb a fejlécben (csak bejelentkezve). Kattintásra ELŐSZÖR elkészül a lap képe (így a párbeszédablak
+   nem kerül rá), utána nyílik a FeedbackDialog. A pötty azt jelzi, hogy egy korábbi visszajelzésre válasz jött. *@
+@implements IAsyncDisposable
+@inject FeedbackService feedbackService
+@inject IDialogService dialogService
+@inject NavigationManager navigation
+@inject GlobalData data
+@inject IJSRuntime JS
+
+<AuthorizeView>
+    <Authorized>
+        <span class="feedback-button">
+            <FluentButton Appearance="ButtonAppearance.Subtle"
+                          IconStart="@(new Icons.Regular.Size20.PersonFeedback())"
+                          Title="@ButtonTitle" aria-label="@ButtonTitle"
+                          Loading="@capturing" Disabled="@capturing"
+                          OnClick="OpenAsync" />
+            @if (feedbackService.UnreadCount > 0)
+            {
+                <span class="feedback-button__dot" aria-hidden="true" data-feedback-ignore></span>
+            }
+        </span>
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    public const string ModulePath = "./_content/TeszterLibrary/JS/screenshot.js";
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private IJSObjectReference? module;
+    private bool capturing;
+
+    private string ButtonTitle => feedbackService.UnreadCount > 0
+        ? $"Visszajelzés küldése (új válasz: {feedbackService.UnreadCount})"
+        : "Visszajelzés küldése (hiba, ötlet, kérdés)";
+
+    protected override void OnInitialized() => feedbackService.Changed += OnChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || AuthState is null) return;
+        var state = await AuthState;
+        if (state.User.Identity?.IsAuthenticated == true)
+        {
+            await feedbackService.RefreshUnreadAsync();
+        }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task OpenAsync()
+    {
+        if (capturing) return;
+        capturing = true;
+        string? screenshot = null;
+        var context = new FeedbackCreateRequest
+        {
+            PageUrl = navigation.Uri,
+            PageTitle = data.Title ?? string.Empty,
+            AppVersion = AppInfo.Version,
+        };
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            var info = await module.InvokeAsync<ClientInfo>("clientInfo");
+            context.UserAgent = info.UserAgent ?? string.Empty;
+            context.Viewport = info.Viewport ?? string.Empty;
+            screenshot = await module.InvokeAsync<string?>("capture", TimeSpan.FromSeconds(30));
+        }
+        catch (Exception e) when (e is JSException or TaskCanceledException or InvalidOperationException)
+        {
+            // A visszajelzés kép nélkül is elküldhető; a dialógus jelzi, hogy nincs kép.
+        }
+        finally
+        {
+            capturing = false;
+        }
+        // A ShowDialogAsync csak a dialógus bezárásakor tér vissza: előtte rajzoljuk újra a gombot (különben pörögne).
+        StateHasChanged();
+
+        await dialogService.ShowDialogAsync<FeedbackDialog>(options =>
+        {
+            options.Header.Title = "Visszajelzés küldése";
+            options.Header.CloseAction.Visible = true;
+            options.Width = "560px";
+            options.Parameters.Add(nameof(FeedbackDialog.Context), context);
+            options.Parameters.Add(nameof(FeedbackDialog.Screenshot), screenshot);
+        });
+        StateHasChanged();
+    }
+
+    private sealed record ClientInfo(string? UserAgent, string? Viewport);
+
+    public async ValueTask DisposeAsync()
+    {
+        feedbackService.Changed -= OnChanged;
+        if (module is null) return;
+        try { await module.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+}

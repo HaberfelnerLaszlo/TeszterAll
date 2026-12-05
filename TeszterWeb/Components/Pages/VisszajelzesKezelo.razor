@@ -1,0 +1,195 @@
+@page "/visszajelzesek"
+@inject FeedbackService feedbackService
+@inject IToastService toastService
+@inject GlobalData data
+
+@* A beérkezett visszajelzések kezelése: csak a „Feedback:Admins” adminjainak (TeszterData). A jogosultságot az API
+   dönti el; itt csak a hozzáférés hiányát jelezzük. Állapotváltás, válasz a beküldőnek, törlés. *@
+
+<Modal Show="@(pendingDelete is not null)" AcceptButtom="Törlés" CancelButtom="Mégsem" Accept="ConfirmDeleteAsync" Cancel="@(() => pendingDelete = null)">
+    <HeaderContent>Visszajelzés törlése</HeaderContent>
+    <BodyContent>Biztosan törlöd a(z) #@pendingDelete?.Id visszajelzést (@pendingDelete?.UserName)? A művelet nem vonható vissza.</BodyContent>
+</Modal>
+
+<PageHeader Title="Visszajelzések" Description="A felhasználók által a fejlécből beküldött hibák, ötletek és kérdések. A válasz a beküldő „Visszajelzéseim” oldalán jelenik meg, és a fejlécben jelzést kap róla." />
+
+@if (isAdmin is null)
+{
+    <FluentSpinner />
+}
+else if (isAdmin == false)
+{
+    <FluentMessageBar Intent="MessageBarIntent.Warning">Ehhez az oldalhoz nincs jogosultságod.</FluentMessageBar>
+}
+else
+{
+    <FluentCard Class="section">
+        <div class="feedback-filters">
+            <FluentSelect TOption="string" TValue="string" Items="StatusFilters" Label="Állapot" Width="200px"
+                          OptionText="@StatusFilterText" OptionValue="@(s => s)"
+                          Value="@statusFilter" ValueChanged="@((string? s) => { statusFilter = s ?? All; return LoadAsync(); })" />
+            <FluentSelect TOption="string" TValue="string" Items="CategoryFilters" Label="Fajta" Width="200px"
+                          OptionText="@CategoryFilterText" OptionValue="@(c => c)"
+                          @bind-Value="categoryFilter" />
+            <FluentButton Appearance="ButtonAppearance.Outline" IconStart="@(new Icons.Regular.Size20.ArrowClockwise())" OnClick="LoadAsync">Frissítés</FluentButton>
+        </div>
+    </FluentCard>
+
+    @if (items is null)
+    {
+        <FluentSpinner />
+    }
+    else if (!string.IsNullOrEmpty(error))
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar>
+    }
+    else if (!Visible.Any())
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Info">Nincs a szűrésnek megfelelő visszajelzés.</FluentMessageBar>
+    }
+    else
+    {
+        <div class="feedback-list">
+            @foreach (var f in Visible)
+            {
+                var draft = drafts[f.Id];
+                <FluentCard Class="feedback-item">
+                    <div class="feedback-item__head">
+                        <FeedbackBadges Item="f" />
+                        <strong>@f.UserName</strong>
+                        <span class="feedback-item__page">(@FeedbackText.RoleLabel(f.Role))</span>
+                        <span class="feedback-item__when">@LessonClock.ToSchoolTime(f.CreatedAt).ToString("yyyy.MM.dd. HH:mm")</span>
+                    </div>
+                    <p class="feedback-item__message">@f.Message</p>
+                    @if (!string.IsNullOrEmpty(f.ScreenshotUrl))
+                    {
+                        <a class="feedback-item__shot" href="@f.ScreenshotUrl" target="_blank" title="Képernyőkép megnyitása">
+                            <img src="@f.ScreenshotUrl" alt="Csatolt képernyőkép" loading="lazy" />
+                        </a>
+                    }
+                    <details class="feedback-item__context">
+                        <summary>Kontextus</summary>
+                        <dl>
+                            <dt>Oldal</dt><dd>@f.PageTitle – <a href="@SafeHref(f.PageUrl)" target="_blank">@f.PageUrl</a></dd>
+                            <dt>Verzió</dt><dd>@f.AppVersion</dd>
+                            <dt>Böngésző</dt><dd>@f.UserAgent</dd>
+                            <dt>Ablakméret</dt><dd>@f.Viewport</dd>
+                            <dt>Azonosító</dt><dd>#@f.Id · @f.UserId</dd>
+                        </dl>
+                    </details>
+                    <div class="feedback-item__edit">
+                        <FluentSelect TOption="FeedbackStatus" TValue="FeedbackStatus" Items="Statuses" Label="Állapot" Width="200px"
+                                      OptionText="@(s => s.Label())" OptionValue="@(s => s)" @bind-Value="draft.Status" />
+                        <FluentTextArea @bind-Value="draft.Reply" Label="Válasz a beküldőnek" Rows="3" MaxLength="@FeedbackText.MaxMessageLength" Style="width:100%" />
+                        <div class="feedback-item__actions">
+                            <FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(() => SaveAsync(f))" Disabled="@(busy || !IsChanged(f, draft))">Mentés</FluentButton>
+                            <FluentButton Appearance="ButtonAppearance.Subtle" IconStart="@(new Icons.Regular.Size20.Delete())" OnClick="@(() => pendingDelete = f)" Disabled="@busy">Törlés</FluentButton>
+                            @if (f.Reply is not null)
+                            {
+                                <span class="feedback-item__page">@(f.ReplySeen ? "A beküldő látta a választ." : "A beküldő még nem látta a választ.")</span>
+                            }
+                        </div>
+                    </div>
+                </FluentCard>
+            }
+        </div>
+    }
+}
+
+@code {
+    private const string All = "all";
+    private static readonly FeedbackStatus[] Statuses = Enum.GetValues<FeedbackStatus>();
+    private static readonly string[] StatusFilters = [All, .. Statuses.Select(s => s.ToString())];
+    private static readonly string[] CategoryFilters = [All, .. Enum.GetValues<FeedbackCategory>().Select(c => c.ToString())];
+
+    private bool? isAdmin;
+    private List<FeedbackView>? items;
+    private readonly Dictionary<int, FeedbackUpdateRequest> drafts = [];
+    private string statusFilter = FeedbackStatus.New.ToString();
+    private string categoryFilter = All;
+    private string? error;
+    private bool busy;
+
+    private IEnumerable<FeedbackView> Visible => (items ?? []).Where(f => categoryFilter == All || f.Category.ToString() == categoryFilter);
+
+    private static string StatusFilterText(string? s) => s is null or All ? "Összes" : Enum.Parse<FeedbackStatus>(s).Label();
+    private static string CategoryFilterText(string? c) => c is null or All ? "Összes" : Enum.Parse<FeedbackCategory>(c).Label();
+
+    // Csak http(s) cím lehet hivatkozás (a beküldött oldalcím a kliensről jön).
+    private static string SafeHref(string url)
+        => Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp) ? u.ToString() : "#";
+
+    private static bool IsChanged(FeedbackView f, FeedbackUpdateRequest d)
+        => f.Status != d.Status || (f.Reply ?? string.Empty) != (d.Reply ?? string.Empty).Trim();
+
+    protected override async Task OnInitializedAsync()
+    {
+        data.Title = "Visszajelzések";
+        isAdmin = await feedbackService.IsAdminAsync();
+        if (isAdmin == true) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        var status = statusFilter == All ? (FeedbackStatus?)null : Enum.Parse<FeedbackStatus>(statusFilter);
+        var list = await feedbackService.AllAsync(status);
+        if (list is null)
+        {
+            error = feedbackService.ErrorMessage;
+            items = [];
+            return;
+        }
+        items = list;
+        drafts.Clear();
+        foreach (var f in items) drafts[f.Id] = new FeedbackUpdateRequest { Status = f.Status, Reply = f.Reply };
+    }
+
+    private async Task SaveAsync(FeedbackView f)
+    {
+        busy = true;
+        try
+        {
+            var updated = await feedbackService.UpdateAsync(f.Id, drafts[f.Id]);
+            if (updated is null)
+            {
+                toastService.ShowError(feedbackService.ErrorMessage);
+                return;
+            }
+            items![items.IndexOf(f)] = updated;
+            drafts[f.Id] = new FeedbackUpdateRequest { Status = updated.Status, Reply = updated.Reply };
+            toastService.ShowSuccess("Mentve.");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    // A törlés megerősítést kér (a kártya Törlés gombja csak megnyitja a párbeszédablakot).
+    private FeedbackView? pendingDelete;
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (pendingDelete is not FeedbackView f) return;
+        pendingDelete = null;
+        busy = true;
+        try
+        {
+            if (await feedbackService.DeleteAsync(f.Id))
+            {
+                items!.Remove(f);
+                drafts.Remove(f.Id);
+                toastService.ShowSuccess("Törölve.");
+            }
+            else
+            {
+                toastService.ShowError(feedbackService.ErrorMessage);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}
