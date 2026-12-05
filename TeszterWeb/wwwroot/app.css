@@ -266,3 +266,90 @@ body {
     gap: var(--spacingVerticalM);
     padding: var(--spacingVerticalXL) 0;
 }
+
+/* Visszajelzések (/visszajelzeseim, /visszajelzesek): közös kártyalista. */
+.feedback-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacingVerticalM);
+    margin-top: var(--spacingVerticalM);
+}
+
+.feedback-item.is-new {
+    border-left: 4px solid var(--colorBrandStroke1);
+}
+
+.feedback-item__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacingHorizontalS);
+}
+
+.feedback-item__when,
+.feedback-item__page {
+    color: var(--colorNeutralForeground3);
+    font-size: var(--fontSizeBase200);
+}
+
+.feedback-item__message {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin: var(--spacingVerticalS) 0;
+}
+
+.feedback-item__shot img {
+    display: block;
+    max-width: min(480px, 100%);
+    max-height: 270px;
+    object-fit: contain;
+    border: 1px solid var(--colorNeutralStroke2);
+    border-radius: var(--borderRadiusMedium);
+}
+
+.feedback-item__reply {
+    margin-top: var(--spacingVerticalS);
+    padding: var(--spacingVerticalS) var(--spacingHorizontalM);
+    border-radius: var(--borderRadiusMedium);
+    background: var(--colorNeutralBackground2);
+}
+
+    .feedback-item__reply p {
+        white-space: pre-wrap;
+        margin: var(--spacingVerticalXS) 0 0;
+    }
+
+.feedback-item__context {
+    margin-top: var(--spacingVerticalS);
+    font-size: var(--fontSizeBase200);
+}
+
+    .feedback-item__context summary {
+        cursor: pointer;
+    }
+
+    .feedback-item__context dl {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 2px var(--spacingHorizontalM);
+    }
+
+    .feedback-item__context dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+.feedback-item__edit {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacingVerticalS);
+    margin-top: var(--spacingVerticalM);
+}
+
+.feedback-item__actions,
+.feedback-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--spacingHorizontalM);
+}

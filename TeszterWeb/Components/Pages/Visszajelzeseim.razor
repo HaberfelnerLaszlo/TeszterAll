@@ -1,0 +1,73 @@
+@page "/visszajelzeseim"
+@inject FeedbackService feedbackService
+@inject GlobalData data
+
+@* A bejelentkezett felhasználó saját visszajelzései: állapot és az admin válasza. Megnyitáskor a válaszok
+   olvasottnak számítanak (eltűnik a fejléc pöttye); az újonnan jöttek ezen a megnyitáson még ki vannak emelve. *@
+
+<PageHeader Title="Visszajelzéseim" Description="A fejléc visszajelzés gombjával (hiba, ötlet, kérdés) beküldött üzeneteid, a feldolgozás állapotával és a válasszal." />
+
+@if (items is null)
+{
+    <FluentSpinner />
+}
+else if (!string.IsNullOrEmpty(error))
+{
+    <FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar>
+}
+else if (items.Count == 0)
+{
+    <FluentMessageBar Intent="MessageBarIntent.Info">Még nem küldtél visszajelzést. A fejléc jobb oldalán lévő gombbal bármelyik oldalról küldhetsz.</FluentMessageBar>
+}
+else
+{
+    <div class="feedback-list">
+        @foreach (var f in items)
+        {
+            var isNew = newReplies.Contains(f.Id);
+            <FluentCard Class="@($"feedback-item{(isNew ? " is-new" : null)}")">
+                <div class="feedback-item__head">
+                    <FeedbackBadges Item="f" />
+                    <span class="feedback-item__when">@LessonClock.ToSchoolTime(f.CreatedAt).ToString("yyyy.MM.dd. HH:mm")</span>
+                    @if (!string.IsNullOrEmpty(f.PageTitle))
+                    {
+                        <span class="feedback-item__page">· @f.PageTitle</span>
+                    }
+                </div>
+                <p class="feedback-item__message">@f.Message</p>
+                @if (!string.IsNullOrEmpty(f.ScreenshotUrl))
+                {
+                    <a class="feedback-item__shot" href="@f.ScreenshotUrl" target="_blank" title="Képernyőkép megnyitása">
+                        <img src="@f.ScreenshotUrl" alt="Csatolt képernyőkép" loading="lazy" />
+                    </a>
+                }
+                @if (!string.IsNullOrEmpty(f.Reply))
+                {
+                    <div class="feedback-item__reply">
+                        <strong>Válasz@(f.RepliedAt is DateTime r ? $" ({LessonClock.ToSchoolTime(r):yyyy.MM.dd. HH:mm})" : null)@(isNew ? " – új" : null):</strong>
+                        <p>@f.Reply</p>
+                    </div>
+                }
+            </FluentCard>
+        }
+    </div>
+}
+
+@code {
+    private List<FeedbackView>? items;
+    private HashSet<int> newReplies = [];
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        data.Title = "Visszajelzéseim";
+        items = await feedbackService.MineAsync();
+        if (!string.IsNullOrEmpty(feedbackService.ErrorMessage))
+        {
+            error = feedbackService.ErrorMessage;
+            return;
+        }
+        newReplies = items.Where(f => f.Reply is not null && !f.ReplySeen).Select(f => f.Id).ToHashSet();
+        if (newReplies.Count > 0) await feedbackService.MarkSeenAsync();
+    }
+}

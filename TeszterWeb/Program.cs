@@ -74,6 +74,7 @@ builder.Services.AddScoped<TestUserServices>();
 builder.Services.AddScoped<TestQuestionServices>();
 builder.Services.AddScoped<TestQuestionUserServices>();
 builder.Services.AddScoped<MathService>();
+builder.Services.AddScoped<FeedbackService>();   // visszajelzések a fejlécből (TeszterData: Feedback); áramkörönként az olvasatlan válaszok száma
 builder.Services.AddScoped<ClientSignalsTracker>();   // kliensoldali jelek a gyakorláshoz (csak számok; TeszterLibrary/wwwroot/JS/clientSignals.js)
 builder.Services.AddScoped<PontServices>();
 builder.Services.AddScoped<GroupsService>();

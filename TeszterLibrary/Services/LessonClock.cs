@@ -40,6 +40,10 @@ namespace TeszterLibrary.Services
             return TimeZoneInfo.ConvertTimeFromUtc(utc, SchoolTimeZone.Value);
         }
 
+        /// <summary>UTC időpont iskolai (közép-európai) időben; a szerver (Docker: UTC) időzónájától független.</summary>
+        public static DateTime ToSchoolTime(DateTime utc)
+            => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), SchoolTimeZone.Value);
+
         /// <param name="schoolNow">Iskolai idő (lásd <see cref="SchoolNow"/>); a hét napja és az óra:perc számít, a másodperc nem.</param>
         /// <param name="periods">Tanórák; alapértelmezés: a LessonPeriod beépített csengetési rendje.</param>
         public static LessonWindow Evaluate(DateTime schoolNow, IReadOnlyList<LessonPeriod>? periods = null)

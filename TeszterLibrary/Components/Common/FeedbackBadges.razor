@@ -1,0 +1,22 @@
+@* Egy visszajelzés kategóriája és állapota címkeként (a „Visszajelzéseim” és a kezelőoldal közösen használja). *@
+<FluentBadge Appearance="BadgeAppearance.Tint" Color="@CategoryColor" Content="@Item.Category.Label()" />
+<FluentBadge Appearance="BadgeAppearance.Filled" Color="@StatusColor" Content="@Item.Status.Label()" />
+
+@code {
+    [Parameter, EditorRequired] public FeedbackView Item { get; set; } = default!;
+
+    private BadgeColor CategoryColor => Item.Category switch
+    {
+        FeedbackCategory.Bug => BadgeColor.Danger,
+        FeedbackCategory.Idea => BadgeColor.Brand,
+        _ => BadgeColor.Informative,
+    };
+
+    private BadgeColor StatusColor => Item.Status switch
+    {
+        FeedbackStatus.New => BadgeColor.Warning,
+        FeedbackStatus.InProgress => BadgeColor.Brand,
+        FeedbackStatus.Resolved => BadgeColor.Success,
+        _ => BadgeColor.Subtle,
+    };
+}
