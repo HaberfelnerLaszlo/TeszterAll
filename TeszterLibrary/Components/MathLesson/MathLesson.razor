@@ -9,7 +9,9 @@
 @* Enterre a böngésző az egymezős űrlapot natívan elküldené (oldal-újratöltés → új feladat): ezt letiltjuk, a küldést a
    keydown-kezelő (Leutes) végzi. A mezők minden leütésre frissülnek (oninput), így Enterkor már a beírt érték megy el;
    régen csak change-re frissültek, és az Enter hamarabb ért a szerverre, mint a beírt válasz. *@
-<form @onsubmit:preventDefault="true">
+@* A feladat darabjai (kép, „=”, válaszmező, utána jövő szöveg) egy flex-sorban, függőlegesen középre igazítva: régen a szöveg
+   a kép aljához igazodott, a törtmező pedig új sorba tört. *@
+<form class="task-line" @onsubmit:preventDefault="true">
     @foreach (var item in s)
     {
         if (Assignment.IsChoice && item.Trim() == "?")
@@ -26,7 +28,7 @@
         }
         else if (!Assignment.IsChoice && IsAnswerSlot(item))
         {
-            <span>@SafeHtml.MarkupWithSvg(item) </span>
+            <span class="part">@SafeHtml.MarkupWithSvg(item)</span>
             @if (Fraction)
             {
                 <div class="fraction">
@@ -42,9 +44,9 @@
                 <input class="valasz" type="text" @bind-value="@Assignment.Result" @bind-value:event="oninput" autofocus @onkeydown="(e)=>Leutes(e)" />
             }
         }
-        else
+        else if (!string.IsNullOrWhiteSpace(item))
         {
-            @SafeHtml.MarkupWithSvg(item)
+            <span class="part">@SafeHtml.MarkupWithSvg(item)</span>
         }
     }
     @if (IsChecked)
