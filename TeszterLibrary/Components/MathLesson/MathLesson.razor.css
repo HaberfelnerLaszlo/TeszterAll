@@ -9,6 +9,18 @@ i, svg
 {
     margin:0 5px;
 }
+/* A feladat egy sorban: kép, „=”, válaszmező (tört is), utána jövő szöveg függőlegesen középen; keskeny képernyőn tör. */
+.task-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25em;
+}
+.part {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+}
 .fraction{
     display:flex;
     flex-direction:column;

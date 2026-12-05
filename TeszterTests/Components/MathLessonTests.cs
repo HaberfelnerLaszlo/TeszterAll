@@ -80,5 +80,21 @@ namespace TeszterTests.Components
 			var form = cut.Find("form");
 			Assert.True(form.HasAttribute("blazor:onsubmit:preventDefault"));
 		}
+
+		/// <summary>
+		/// Kép, „=”, törtmező és az utána jövő szöveg egy flex-sor (task-line) közvetlen elemei, így függőlegesen középre
+		/// igazodnak. Régen a darabok sima inline tartalomként a kép aljához igazodtak, a törtmező pedig új sorba tört.
+		/// </summary>
+		[Fact]
+		public void Task_parts_and_fraction_field_are_items_of_one_line()
+		{
+			var cut = Render(new OperationView { OperationId = 11, Sequence = "<svg width=\"10\" height=\"10\"></svg>Ł = Ł darab" }, [], fraction: true);
+
+			var form = cut.Find("form.task-line");
+			var items = form.Children.Select(e => e.TagName.ToLowerInvariant() + "." + e.ClassName).ToList();
+			Assert.Equal(["span.part", "span.part", "div.fraction", "span.part"], items);
+			Assert.NotNull(form.Children[0].QuerySelector("svg"));
+			Assert.Equal("=", form.Children[1].TextContent.Trim());
+		}
 	}
 }
