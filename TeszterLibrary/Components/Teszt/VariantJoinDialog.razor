@@ -2,7 +2,7 @@
 <FluentDialogBody>
     <ChildContent>
         <FluentText Block="true">
-            A(z) „@SafeHtml.Markup(Question.Text)” kérdés a kiválasztott feladat változata lesz: a tesztben a tanuló a
+            A(z) „@PlainText(Question.Text)” kérdés a kiválasztott feladat változata lesz: a tesztben a tanuló a
             feladat jóváhagyott változatai közül egyet kap.
         </FluentText>
         <FluentTextInput TextInputType="TextInputType.Search" @bind-Value="filter" Immediate="true"
@@ -33,7 +33,10 @@
     .join-list { max-height: 50vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
     .join-item { border: 1px solid var(--neutral-stroke-rest, #ccc); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
     .join-item.selected { border-color: var(--accent-fill-rest, #0f6cbd); box-shadow: 0 0 0 1px var(--accent-fill-rest, #0f6cbd); }
-    .join-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* Rövid előnézet: legfeljebb két sor, a beágyazott ábrák kicsinyítve. */
+    .join-text { max-height: 4.2em; overflow: hidden; }
+    .join-text p { margin: 0; }
+    .join-text img, .join-text svg { max-height: 48px; width: auto; vertical-align: middle; }
 </style>
 
 @code {
@@ -42,6 +45,11 @@
     /// <summary>A választható feladatok (főkérdések, azonos típus), a legvalószínűbbek elöl.</summary>
     [Parameter] public List<Question> Candidates { get; set; } = new();
     [CascadingParameter] public IDialogInstance Dialog { get; set; } = default!;
+
+    /// <summary>A kérdés szövege HTML nélkül (a bevezető mondatba illesztve ne törjön sorokra).</summary>
+    private static string PlainText(string html)
+        => string.Join(' ', System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(html ?? string.Empty, "<[^>]+>", " "))
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private string filter = string.Empty;
     private Question? selected;
