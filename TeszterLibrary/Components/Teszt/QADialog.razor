@@ -9,65 +9,123 @@
             </FluentText>
         </FluentStack>
         <FluentStack>
-            <FluentNumberInput style="width:60px" @bind-Value="Content.Score" Label="Pontszám:" />
-            <FluentNumberInput style="width:70px" @bind-Value="Content.Time" Label="Idő:" />
+            <FluentNumberInput style="width:60px" @bind-Value="current.Score" Label="Pontszám:" />
+            <FluentNumberInput style="width:70px" @bind-Value="current.Time" Label="Idő:" />
         </FluentStack>
     </TitleTemplate>
     <ChildContent>
-        <EditForm Model="@Content">
-            @if (Content.QType == QuestionType.Comp)
-            {
-                <FluentText Block="true">Egészítsd ki a szöveget!</FluentText>
-            }
-            else if(Content.QType != QuestionType.Komp)
-            {
-                <FluentText As="TextTag.Paragraph" Size="TextSize.Size400" Weight="TextWeight.Semibold">@SafeHtml.Markup(questionView.QuestionText)</FluentText>
-            }
-            <hr />
-            @switch (Content.QType)
-            {
-                case QuestionType.SC:
-                    <Test_choise Type="@("radio")" Answers="questionView.Answers" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
-                    break;
-                case QuestionType.MC:
-                    <Test_choise Type="@("checkbox")" Answers="questionView.Answers" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
-                    break;
-                case QuestionType.TF:
-                    <Test_TF Answers="questionView.Answers" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
-                    break;
-                case QuestionType.Open:
-                    <Test_open Answers="questionView.Answers" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
-                    break;
-                case QuestionType.Seq:
-                    <Test_sequence Answers="questionView.Answers" IsCheck="true" IsChecked="IsChecking" CallCheck="Check"></Test_sequence>
-                    break;
-                case QuestionType.Pair:
-                    <Test_pair Answers="questionView.Answers" IsCheck="true" CallCheck="Check" IsChecked="IsChecking" />
-                    break;
-                case QuestionType.Comp:
-                    <Test_comp Answers="questionView.Answers" Texts="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
-                    break;
-                case QuestionType.Komp:
-                    <Test_komp Answers="questionView.Answers" Texts="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check"
-                               Hints="previewHints" RequestHint="@HintPanel.FromList(Content.Helpers ?? new(), previewHints)" />
-                    break;
-                default:
-                    <p>Nem tudom mi történt!  @Content.QType.ToString()</p>
-                    break;
-            }
-            @* Előnézet: a segítségek úgy jelennek meg, ahogy a tanuló gyakorló tesztben kérheti (egyenként). *@
-            <HintPanel Source="previewHints" Total="@(Content.Helpers?.Count(h => h.AnswerId is null) ?? 0)" RequestNext="@HintPanel.FromList(Content.Helpers ?? new(), previewHints)" />
+        @if (HasVariants)
+        {
+            @* Variánsváltó: a feladat változatai (a tesztben a tanuló a jóváhagyottak közül egyet kap). *@
+            <div class="variant-switch" role="group" aria-label="Változatok">
+                @for (var i = 0; i < variants!.Count; i++)
+                {
+                    var variant = variants[i];
+                    var label = i == 0 ? "Főkérdés" : $"{i + 1}. változat";
+                    <FluentButton Appearance="@(variant.Id == current.Id ? ButtonAppearance.Primary : ButtonAppearance.Outline)"
+                                  OnClick="@(() => Load(variant))" aria-pressed="@(variant.Id == current.Id ? "true" : "false")">
+                        @label@(variant.IsDraft ? " •" : string.Empty)
+                    </FluentButton>
+                }
+            </div>
+        }
+        @if (HasVariants || current.IsDraft || current.NeedsImage || OnEdit is not null)
+        {
+            <div class="variant-tools">
+                @if (current.IsDraft)
+                {
+                    <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="@(current.Origin == "ai" ? "AI piszkozat" : "Piszkozat")" Title="Piszkozat: jóváhagyásig a tanulók nem kapják" />
+                }
+                @if (current.NeedsImage)
+                {
+                    <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Danger" Content="Képre vár" />
+                }
+                @if (OnEdit is not null)
+                {
+                    <FluentButton Appearance="ButtonAppearance.Outline" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Edit())" OnClick="EditAsync">Szerkesztés</FluentButton>
+                }
+                @if (OnApprove is not null && current.IsDraft)
+                {
+                    <FluentButton Appearance="ButtonAppearance.Outline" Disabled="@(busy || current.NeedsImage)" Title="@(current.NeedsImage ? "Képre vár: előbb illeszd be a képet a szerkesztőben" : "A változat jóváhagyása")"
+                                  IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Checkmark())" OnClick="ApproveAsync">Jóváhagyás</FluentButton>
+                }
+                @if (OnLeaveGroup is not null && HasVariants)
+                {
+                    <FluentButton Appearance="ButtonAppearance.Outline" Disabled="@busy" Title="A változat önálló kérdés lesz"
+                                  IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.LinkDismiss())" OnClick="LeaveGroupAsync">Kivétel a csoportból</FluentButton>
+                }
+            </div>
+        }
+        <EditForm Model="@current">
+            @* A kulcs miatt a válaszkomponensek változatváltáskor újraindulnak (nem marad bent az előző állapota). *@
+            <div @key="current.Id">
+                @if (current.QType == QuestionType.Comp)
+                {
+                    <FluentText Block="true">Egészítsd ki a szöveget!</FluentText>
+                }
+                else if (current.QType != QuestionType.Komp)
+                {
+                    <FluentText As="TextTag.Paragraph" Size="TextSize.Size400" Weight="TextWeight.Semibold">@SafeHtml.Markup(questionView.QuestionText)</FluentText>
+                }
+                <hr />
+                @switch (current.QType)
+                {
+                    case QuestionType.SC:
+                        <Test_choise Type="@("radio")" Answers="questionView.Answers" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
+                        break;
+                    case QuestionType.MC:
+                        <Test_choise Type="@("checkbox")" Answers="questionView.Answers" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
+                        break;
+                    case QuestionType.TF:
+                        <Test_TF Answers="questionView.Answers" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
+                        break;
+                    case QuestionType.Open:
+                        <Test_open Answers="questionView.Answers" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
+                        break;
+                    case QuestionType.Seq:
+                        <Test_sequence Answers="questionView.Answers" IsCheck="true" IsChecked="IsChecking" CallCheck="Check"></Test_sequence>
+                        break;
+                    case QuestionType.Pair:
+                        <Test_pair Answers="questionView.Answers" IsCheck="true" CallCheck="Check" IsChecked="IsChecking" />
+                        break;
+                    case QuestionType.Comp:
+                        <Test_comp Answers="questionView.Answers" Texts="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check" />
+                        break;
+                    case QuestionType.Komp:
+                        <Test_komp Answers="questionView.Answers" Texts="@questionView.QuestionText" IsCheck="true" IsChecked="IsChecking" CallCheck="Check"
+                                   Hints="previewHints" RequestHint="@HintPanel.FromList(current.Helpers ?? new(), previewHints)" />
+                        break;
+                    default:
+                        <p>Nem tudom mi történt!  @current.QType.ToString()</p>
+                        break;
+                }
+                @* Előnézet: a segítségek úgy jelennek meg, ahogy a tanuló gyakorló tesztben kérheti (egyenként). *@
+                <HintPanel Source="previewHints" Total="@(current.Helpers?.Count(h => h.AnswerId is null) ?? 0)" RequestNext="@HintPanel.FromList(current.Helpers ?? new(), previewHints)" />
+            </div>
         </EditForm>
     </ChildContent>
     <ActionTemplate>
-    @*     <FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(()=>Check(null))">Ellenőrzés</FluentButton> *@
         <FluentButton Appearance="ButtonAppearance.Default" OnClick="@CancelAsync">Bezárás</FluentButton>
     </ActionTemplate>
 </FluentDialogBody>
 
+<style>
+    .variant-switch { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .variant-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+</style>
+
 @code {
     [Parameter]
     public Question Content { get; set; } = default!;
+
+    /// <summary>A feladat összes változata (főkérdés elöl); null vagy egy elem esetén nincs váltósor.</summary>
+    [Parameter] public List<Question>? Variants { get; set; }
+    /// <summary>A kiválasztott változat szerkesztése (a dialógus bezárul). Null: nincs gomb.</summary>
+    [Parameter] public Func<Question, Task>? OnEdit { get; set; }
+    /// <summary>A kiválasztott (piszkozat) változat jóváhagyása; igaz, ha sikerült. Null: nincs gomb.</summary>
+    [Parameter] public Func<Question, Task<bool>>? OnApprove { get; set; }
+    /// <summary>A kiválasztott változat kivétele a csoportból; igaz, ha sikerült. Null: nincs gomb.</summary>
+    [Parameter] public Func<Question, Task<bool>>? OnLeaveGroup { get; set; }
 
     [CascadingParameter]
     public IDialogInstance Dialog { get; set; } = default!;
@@ -76,62 +134,74 @@
 
     private List<AnswerView> answers = new List<AnswerView>();
     private readonly List<HelperView> previewHints = new();
-    private bool IsChecking = false;//,IsWrong = true, IsRight = true;
-    QuestionView questionView = new() { Answers=new(), QuestionText=string.Empty};
+    private bool IsChecking = false;
+    private bool busy;
+    private Question current = default!;
+    private List<Question>? variants;
+    QuestionView questionView = new() { Answers = new(), QuestionText = string.Empty };
 
-    protected override Task OnInitializedAsync()
+    private bool HasVariants => variants is { Count: > 1 };
+
+    protected override void OnInitialized()
     {
-        questionView.QuestionText = Content.Text;
-
-        if (Content.QType == QuestionType.Pair)
-        {
-            foreach (var item in Content.Answers)
-            {
-        //         if (!item.Right)
-        //         {
-                    questionView.Answers!.Add(new()
-                    {
-                        AnswerId = item.Id,
-                        Result = false,
-                        Sequence = item.Sequence,
-                        Sign = item.Right,
-                        Score = item.Score,
-                        Text = item.Text
-                    });
-            }
-                 //else
-        //             questionView.Answers!.Add(new()
-        //             {
-        //                 AnswerId = item.Id,
-        //                 Result = false,
-        //                 Sequence = item.Sequence,
-        //                 Sign = true,
-        //                 Score = item.Score,
-        //                 Text = item.Text
-        //             });
-        //     }
-        }
-        else
-        {
-            foreach (var item in Content.Answers)
-            {
-                questionView.Answers!.Add(new() { AnswerId = item.Id, Result = false, Sequence = item.Sequence, Sign = false, Score = item.Score, Text = item.Text, HelperCount = Content.Helpers?.Count(h => h.AnswerId == item.Id) ?? 0 });
-            }
-        }
-        //else
-        //{
-        //    foreach (var item in Content.Answers)
-        //    {
-        //        // originAnswer.Add(item.Id, item.Right);
-        //        answers.Add(new() { AnswerId = item.Id, Result = false, Sequence = item.Sequence, Sign = false, Text = item.Text });
-        //        questionView.Answers = answers;
-        //    }
-        //}
-        return base.OnInitializedAsync();
+        // A megnyitott kérdés a csoportból (ha benne van), hogy a váltósor jelölése egyezzen.
+        variants = Variants?.ToList();
+        Load(variants?.FirstOrDefault(v => v.Id == Content.Id) ?? Content);
     }
-    private async Task SaveAsync()
+
+    /// <summary>A kiválasztott változat előnézetének felépítése (az ellenőrzés és a kért segítségek alaphelyzetbe kerülnek).</summary>
+    private void Load(Question question)
     {
-        await Dialog.CloseAsync(Content);
+        current = question;
+        IsChecking = false;
+        answers = new();
+        previewHints.Clear();
+        questionView = new() { Answers = new(), QuestionText = question.Text };
+        foreach (var item in question.Answers ?? new())
+        {
+            questionView.Answers!.Add(question.QType == QuestionType.Pair
+                ? new() { AnswerId = item.Id, Result = false, Sequence = item.Sequence, Sign = item.Right, Score = item.Score, Text = item.Text }
+                : new() { AnswerId = item.Id, Result = false, Sequence = item.Sequence, Sign = false, Score = item.Score, Text = item.Text, HelperCount = question.Helpers?.Count(h => h.AnswerId == item.Id) ?? 0 });
+        }
+    }
+
+    private async Task EditAsync()
+    {
+        var target = current;
+        await Dialog.CancelAsync();
+        await OnEdit!(target);
+    }
+
+    private async Task ApproveAsync()
+    {
+        busy = true;
+        try
+        {
+            if (await OnApprove!(current)) Load(current);   // a jóváhagyás frissítheti a szöveget (képtár)
+        }
+        finally { busy = false; }
+    }
+
+    private async Task LeaveGroupAsync()
+    {
+        busy = true;
+        try
+        {
+            var leaving = current;
+            if (!await OnLeaveGroup!(leaving)) return;
+            variants!.Remove(leaving);
+            if (variants.Count <= 1)
+            {
+                // Nincs több változat: az előnézet a kivett kérdésnél marad, váltósor nélkül.
+                variants = null;
+                Load(leaving);
+            }
+            else
+            {
+                Load(variants[0]);
+            }
+        }
+        finally { busy = false; }
     }
 
     private async Task CancelAsync()
@@ -145,69 +215,47 @@
             answers = answerViews;
         }
         IsChecking = true;
-        switch (Content.QType)
+        switch (current.QType)
         {
             case QuestionType.SC:
+            case QuestionType.MC:
+            case QuestionType.TF:
                 foreach (var item in answers)
                 {
-                    item.Result = (item.Sign == Content.Answers.FirstOrDefault(a => a.Id == item.AnswerId)!.Right) ? true : false;
-                }
-                break;
-            case QuestionType.MC:
-                {
-                    foreach (var item in answers)
-                    {
-                        item.Result = (item.Sign == Content.Answers.FirstOrDefault(a => a.Id == item.AnswerId)!.Right) ? true : false;
-                    }
-                }
-                break;
-            case QuestionType.TF:
-                {
-                    foreach (var item in answers)
-                    {
-                        item.Result = (item.Sign == Content.Answers.FirstOrDefault(a => a.Id == item.AnswerId)!.Right) ? true : false;
-                    }
+                    item.Result = item.Sign == current.Answers.FirstOrDefault(a => a.Id == item.AnswerId)!.Right;
                 }
                 break;
             case QuestionType.Open:
+                foreach (var item in answers)
                 {
-                    foreach (var item in answers)
-                    {
-                        if (item.Text.Equals(Content.Answers.FirstOrDefault(a => a.Id == item.AnswerId)!.Text))
-                        { item.Result = true; }
-                    }
+                    if (item.Text.Equals(current.Answers.FirstOrDefault(a => a.Id == item.AnswerId)!.Text))
+                    { item.Result = true; }
                 }
                 break;
             case QuestionType.Seq:
+                foreach (var item in answers)
                 {
-                    foreach (var item in answers)
-                    {
-                        if (item.Sequence == Content.Answers.FirstOrDefault(a=>a.Id==item.AnswerId)!.Sequence)
-                        { item.Result = true; }
-                    }
+                    if (item.Sequence == current.Answers.FirstOrDefault(a => a.Id == item.AnswerId)!.Sequence)
+                    { item.Result = true; }
                 }
                 break;
             case QuestionType.Pair:
                 // Az adatszerződés szerint (PairLayout): a fix elem Sequence-e a mellé tett elem azonosítója; egy pár akkor
                 // jó, ha a két elem tárolt Sequence-e egyezik.
-                PairLayout.Evaluate(answers, Content.Answers!.ToDictionary(a => a.Id, a => a.Sequence));
+                PairLayout.Evaluate(answers, current.Answers!.ToDictionary(a => a.Id, a => a.Sequence));
                 break;
             case QuestionType.Comp:
+                foreach (var item in answers)
                 {
-                    foreach (var item in answers)
+                    if (item.Text.Equals(current.Answers?.FirstOrDefault(a => a.Id == item.AnswerId)?.Text))
                     {
-                        if (item.Text.Equals(Content.Answers?.FirstOrDefault(a => a.Id == item.AnswerId)?.Text))
-                        {
-                            item.Result = true;
-                        }
+                        item.Result = true;
                     }
                 }
                 break;
             case QuestionType.Komp:
-                {
-                    // Ugyanaz a szabály, mint a szerveren (KompScoring).
-                    KompCheck.Evaluate(answers, Content.Answers);
-                }
+                // Ugyanaz a szabály, mint a szerveren (KompScoring).
+                KompCheck.Evaluate(answers, current.Answers);
                 break;
             default:
                 break;

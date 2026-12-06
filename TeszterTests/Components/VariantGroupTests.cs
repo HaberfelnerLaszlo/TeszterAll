@@ -56,6 +56,47 @@ namespace TeszterTests.Components
 		}
 
 		[Fact]
+		public void Only_the_head_of_a_group_is_listed_and_members_start_with_it()
+		{
+			var head = Q("2+2?", Group);
+			head.Id = Group;
+			var b = Q("3+3?", Group);
+			var c = Q("4+4?", Group);
+			c.Status = QuestionStatus.Draft;
+			var single = Q("Egyedül");
+			var all = new List<Question> { b, head, c, single };
+
+			Assert.Equal([head, single], all.Where(q => VariantGroups.IsHead(q, all)));
+			Assert.Equal([head, b, c], VariantGroups.Members(b, all));
+			Assert.Equal([single], VariantGroups.Members(single, all));
+			Assert.Equal(1, VariantGroups.DraftCount(head, all));
+
+			// Régi adat (nincs a csoport Id-jával egyező tag): az első tag a főkérdés.
+			var orphan = Guid.NewGuid();
+			var x = Q("x", orphan);
+			var y = Q("y", orphan);
+			Assert.Equal([x], new[] { x, y }.Where(q => VariantGroups.IsHead(q, [x, y])));
+		}
+
+		[Fact]
+		public void Section_warnings_depend_on_variants()
+		{
+			// Csupa variánsos szekció: eltérő pont mellett sincs eltérés-figyelmeztetés, csak tájékoztatás.
+			var all = VariantGroups.SectionWarnings("A", 1, [(2, 30, 3), (3, 30, 2)]).ToList();
+			Assert.Single(all);
+			Assert.Contains("minden feladatának van változata", all[0]);
+
+			// Vegyes: a variáns nélküli feladat jelzése (és az eltérés, ha csak néhány kerül ki).
+			var mixed = VariantGroups.SectionWarnings("B", 1, [(2, 30, 3), (3, 30, 1)]).ToList();
+			Assert.Contains(mixed, w => w.Contains("1 feladatnak nincs változata"));
+			Assert.Contains(mixed, w => w.Contains("pontszáma vagy ideje eltér"));
+
+			// Variáns nélkül: a régi szabály (mind kiadva → nincs figyelmeztetés).
+			Assert.Empty(VariantGroups.SectionWarnings("C", 0, [(2, 30, 1), (3, 30, 1)]));
+			Assert.Single(VariantGroups.SectionWarnings("C", 1, [(2, 30, 1), (3, 30, 1)]));
+		}
+
+		[Fact]
 		public void The_test_question_shows_the_number_of_variants()
 		{
 			var cut = Render<QAView>(p => p.Add(c => c.question, new TestQuestion { Id = 1, Question = Q("2+2?", Group) }).Add(c => c.VariantCount, 3));

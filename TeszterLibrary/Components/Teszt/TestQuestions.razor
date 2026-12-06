@@ -31,12 +31,21 @@
         <ChildContent>
             @* Jelvények és szöveg egy sorban: a jelvény nem tolhatja ki a szöveget a sorból (a szöveg rövidül). *@
             <div class="q-cell">
-                @if (context.IsDraft || PendingHelpers(context) > 0 || VariantCount(context) > 1)
+                @if (context.IsDraft || PendingHelpers(context) > 0 || VariantCount(context) > 1 || context.IsPublic)
                 {
                     <span class="q-badges">
                         @if (VariantCount(context) is > 1 and var variants)
                         {
-                            <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Brand" Content="@($"{variants} variáns")" Title="@($"Variánscsoport: a tesztben a tanuló a {variants} változat közül egyet kap")" />
+                            <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Brand" Content="@($"{variants} variáns")" Title="@($"Variánscsoport: a tesztben a tanuló a {variants} változat közül egyet kap (a Betekintésben válthatsz közöttük)")" />
+                        }
+                        @* A variánsok nem önálló sorok: a piszkozat változatokat a főkérdés jelzi (jóváhagyás a Betekintésben). *@
+                        @if (DraftVariants(context) is > 0 and var draftVariants)
+                        {
+                            <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="@($"{draftVariants} piszkozat változat")" Title="Jóváhagyásig a tanulók nem kapják: a Betekintésben válts rá és hagyd jóvá" />
+                        }
+                        @if (context.IsPublic)
+                        {
+                            <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Success" Content="Publikus" Title="Később a közös kérdésbankban más tanárok is láthatják" />
                         }
                         @if (context.IsDraft)
                         {
@@ -95,9 +104,9 @@
     <PropertyColumn Title="Időtartam" Property="@(c => c!.Time.ToTime())" Sortable="false" Align=DataGridCellAlignment.Center />
     <TemplateColumn Title="Műveletek" Align="@DataGridCellAlignment.End">
         <FluentButton Title="Variáns készítése (másolat: a tesztben a tanuló a változatok közül egyet kap)" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Copy())" OnClick="@(() => CreateVariantAsync(context))" />
-        @if (VariantCount(context) > 1)
+        @if (context.VariantGroupId is null)
         {
-            <FluentButton Title="Kivétel a variánscsoportból" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.LinkDismiss())" OnClick="@(() => LeaveVariantGroupAsync(context))" />
+            <FluentButton Title="Variánssá tétel: a kérdés egy másik (azonos típusú) feladat változata lesz" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Link())" OnClick="@(() => JoinVariantGroupAsync(context))" />
         }
         <FluentButton Title="Betekintés" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Search())" OnClick="@(()=>OpenAsync(context))"></FluentButton>
         <FluentButton Title="Szerkesztés" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Edit())" OnClick="@(() => SetQuestionForUpdate(context))" />
@@ -132,7 +141,8 @@
     Question UpdateQuestion = new Question();
     public List<Answer> Answers = new List<Answer>();
     private List<QuestionListView> allQuestions = new();
-    List<QuestionListView>? FilteredItems => allQuestions.Where(x => x.Text.Contains(nameFilter, StringComparison.CurrentCultureIgnoreCase) && x.Title.Contains(titleFilter, StringComparison.CurrentCultureIgnoreCase) && x.Subject.Contains(subjectFilter, StringComparison.CurrentCultureIgnoreCase)).ToList();
+    // A variánsok nem önálló sorok (csak a főkérdés látszik; a változatok a Betekintésben).
+    List<QuestionListView>? FilteredItems => allQuestions.Where(x => VariantGroups.IsHead(x, allQuestions) && x.Text.Contains(nameFilter, StringComparison.CurrentCultureIgnoreCase) && x.Title.Contains(titleFilter, StringComparison.CurrentCultureIgnoreCase) && x.Subject.Contains(subjectFilter, StringComparison.CurrentCultureIgnoreCase)).ToList();
 
     //Filter filter = new();
     private List<Question>? _source;
@@ -173,6 +183,7 @@
                     Status = item.Status,
                     Origin = item.Origin,
                     VariantGroupId = item.VariantGroupId,
+                    IsPublic = item.IsPublic,
                     SelectedTest = selected.Contains(item.Id)
                 });
             }
@@ -180,13 +191,13 @@
 
     }
     /// <summary>Piszkozat jóváhagyása: a lista helyben frissül (a forráskérdés állapota is).</summary>
-    private async Task ApproveAsync(QuestionListView question)
+    private async Task<bool> ApproveAsync(Question question)
     {
         var approved = await QuestionService.ApproveAsync(question.Id);
         if (approved is null)
         {
             ToastService.ShowError($"A jóváhagyás nem sikerült. {QuestionService.Error}");
-            return;
+            return false;
         }
         // A beágyazott képek a képtárba kerültek: a lista a friss (/uploads/… címes) szöveget mutassa és szerkessze.
         foreach (var item in new Question?[] { question, questions.FirstOrDefault(q => q.Id == question.Id) })
@@ -197,11 +208,52 @@
             item.Answers = approved.Answers;
             item.Helpers = approved.Helpers ?? new();
         }
-        ToastService.ShowSuccess("Jóváhagyva: a kérdés tesztbe tehető.");
+        ToastService.ShowSuccess(question.VariantGroupId is null || question.Id == question.VariantGroupId
+            ? "Jóváhagyva: a kérdés tesztbe tehető."
+            : "Jóváhagyva: a tanulók ezt a változatot is megkaphatják.");
+        StateHasChanged();
+        return true;
     }
     /// <summary>A kérdés variánscsoportjának mérete (a betöltött kérdések közül); 0, ha nincs csoportja.</summary>
     private int VariantCount(Question q)
         => q.VariantGroupId is Guid g ? allQuestions.Count(x => x.VariantGroupId == g) : 0;
+
+    /// <summary>A főkérdés csoportjának piszkozat változatai (a főkérdésen kívül).</summary>
+    private int DraftVariants(QuestionListView q)
+        => q.VariantGroupId is null ? 0 : VariantGroups.Members(q, allQuestions).Count(x => x.Id != q.Id && x.IsDraft);
+
+    /// <summary>Csoport nélküli kérdés felvétele egy másik (azonos típusú) feladat variánscsoportjába.</summary>
+    private async Task JoinVariantGroupAsync(QuestionListView question)
+    {
+        var candidates = allQuestions
+            .Where(q => q.Id != question.Id && q.QType == question.QType && VariantGroups.IsHead(q, allQuestions))
+            .OrderByDescending(q => q.Subject == question.Subject && q.Title == question.Title)
+            .ThenByDescending(q => q.Subject == question.Subject)
+            .Cast<Question>().ToList();
+        if (candidates.Count == 0)
+        {
+            ToastService.ShowWarning("Nincs másik azonos típusú kérdésed, amelynek változata lehetne.");
+            return;
+        }
+        var result = await DialogService.ShowDialogAsync<VariantJoinDialog>(options =>
+        {
+            options.Width = "60%";
+            options.Header.Title = "Variánssá tétel: melyik feladat változata legyen?";
+            options.Header.CloseAction.Visible = true;
+            options.Parameters.Add(nameof(VariantJoinDialog.Question), (Question)question);
+            options.Parameters.Add(nameof(VariantJoinDialog.Candidates), candidates);
+        });
+        if (result.Cancelled || result.Value is not Question target) return;
+        if (!await QuestionService.JoinVariantGroupAsync(question.Id, target.Id))
+        {
+            ToastService.ShowError($"A variánssá tétel nem sikerült. {QuestionService.Error}");
+            return;
+        }
+        var group = target.VariantGroupId ?? target.Id;
+        foreach (var q in questions.Where(q => q.Id == question.Id || q.Id == target.Id)) q.VariantGroupId = group;
+        Rebuild();
+        ToastService.ShowSuccess("A kérdés a feladat változata lett.");
+    }
 
     /// <summary>Variáns (másolat) készítése: a másolat a listába kerül és szerkesztésre nyílik.</summary>
     private async Task CreateVariantAsync(QuestionListView question)
@@ -221,18 +273,26 @@
     }
 
     /// <summary>A kérdés kivétele a variánscsoportjából (ha egy tag marad, annak is megszűnik a csoportja).</summary>
-    private async Task LeaveVariantGroupAsync(QuestionListView question)
+    private async Task<bool> LeaveVariantGroupAsync(Question question)
     {
-        if (question.VariantGroupId is not Guid group) return;
+        if (question.VariantGroupId is not Guid group) return false;
         if (!await QuestionService.LeaveVariantGroupAsync(question.Id))
         {
             ToastService.ShowError($"A kivétel nem sikerült. {QuestionService.Error}");
-            return;
+            return false;
         }
+        // Ugyanaz, mint a szerveren: egy maradó tagnak nincs csoportja; ha a főkérdés lépett ki, az új főkérdés a legkisebb Id.
         var members = questions.Where(q => q.VariantGroupId == group).ToList();
-        foreach (var q in members.Where(q => q.Id == question.Id || members.Count == 2)) q.VariantGroupId = null;
+        var rest = members.Where(q => q.Id != question.Id).ToList();
+        foreach (var q in members.Where(q => q.Id == question.Id || rest.Count == 1)) q.VariantGroupId = null;
+        if (rest.Count > 1 && question.Id == group)
+        {
+            var head = rest.Select(q => q.Id).Order().First();
+            foreach (var q in rest) q.VariantGroupId = head;
+        }
         Rebuild();
-        ToastService.ShowSuccess("A kérdés kikerült a variánscsoportból.");
+        ToastService.ShowSuccess("A kérdés kikerült a variánscsoportból: önálló kérdésként látszik a listában.");
+        return true;
     }
     private static int PendingHelpers(Question q) => (q.Helpers ?? new()).Count(h => h.IsDraft);
 
@@ -344,12 +404,18 @@
         // to allow the user to cancel the update
         //var data = question with { Id = question.Id };
         var data = question;
+        var variants = question is QuestionListView row ? VariantGroups.Members(row, allQuestions).Cast<Question>().ToList() : null;
         var result = await DialogService.ShowDialogAsync<QADialog>(options =>
         {
             options.Width = "75%";
             options.Header.Title = $"A kérdés megtekintése";
             options.Header.CloseAction.Visible = true;
             options.Parameters.Add("Content", data);
+            // Variánsváltás és a változatok kezelése (szerkesztés, jóváhagyás, kivétel) a dialógusból.
+            options.Parameters.Add(nameof(QADialog.Variants), variants);
+            options.Parameters.Add(nameof(QADialog.OnEdit), (Func<Question, Task>)(q => InvokeAsync(() => SetQuestionForUpdate(q))));
+            options.Parameters.Add(nameof(QADialog.OnApprove), (Func<Question, Task<bool>>)ApproveAsync);
+            options.Parameters.Add(nameof(QADialog.OnLeaveGroup), (Func<Question, Task<bool>>)LeaveVariantGroupAsync);
         });
 
         if (!result.Cancelled && result.Value != null)

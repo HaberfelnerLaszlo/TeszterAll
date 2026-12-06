@@ -82,6 +82,10 @@
                                         <FluentNumberInput Name="grade" @bind-Value="@newQuestion.MaxGrade" Width="100px" min="1" max="12" Label="Évfolyamig" />
                                     </div>
                                 </div>
+                                <div class="field">
+                                    <FluentSwitch @bind-Value="@newQuestion.IsPublic" Label="Publikus kérdés" />
+                                    <FluentText Size="TextSize.Size200" Class="hint" Block="true">Publikus kérdést később más tanárok is átvehetnek a közös kérdésbankból. Alapértelmezés: privát.</FluentText>
+                                </div>
                             </div>
                         }
                     </EditForm>

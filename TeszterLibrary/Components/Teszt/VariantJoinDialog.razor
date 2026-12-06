@@ -1,0 +1,54 @@
+@* Variánssá tétel: a tanár kiválasztja, melyik (azonos típusú, saját) feladat változata legyen a kérdés. *@
+<FluentDialogBody>
+    <ChildContent>
+        <FluentText Block="true">
+            A(z) „@SafeHtml.Markup(Question.Text)” kérdés a kiválasztott feladat változata lesz: a tesztben a tanuló a
+            feladat jóváhagyott változatai közül egyet kap.
+        </FluentText>
+        <FluentTextInput TextInputType="TextInputType.Search" @bind-Value="filter" Immediate="true"
+                         Placeholder="Keresés tantárgy, témakör vagy szöveg szerint..." Style="width:100%;margin:8px 0" aria-label="Feladat keresése" />
+        <div class="join-list" role="listbox" aria-label="Feladatok">
+            @foreach (var candidate in Filtered)
+            {
+                var selectedNow = selected?.Id == candidate.Id;
+                <div class="join-item @(selectedNow ? "selected" : null)" role="option" aria-selected="@(selectedNow ? "true" : "false")" tabindex="0"
+                     @onclick="@(() => selected = candidate)" @onkeydown="@(e => { if (e.Key is "Enter" or " ") selected = candidate; })">
+                    <small>@candidate.Subject · @candidate.Title</small>
+                    <div class="join-text">@SafeHtml.Markup(candidate.Text)</div>
+                </div>
+            }
+            @if (!Filtered.Any())
+            {
+                <FluentText Block="true">Nincs a keresésnek megfelelő feladat.</FluentText>
+            }
+        </div>
+    </ChildContent>
+    <ActionTemplate>
+        <FluentButton Appearance="ButtonAppearance.Primary" Disabled="@(selected is null)" OnClick="@(() => Dialog.CloseAsync(selected!))">Változattá teszem</FluentButton>
+        <FluentButton Appearance="ButtonAppearance.Default" OnClick="@(() => Dialog.CancelAsync())">Mégse</FluentButton>
+    </ActionTemplate>
+</FluentDialogBody>
+
+<style>
+    .join-list { max-height: 50vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .join-item { border: 1px solid var(--neutral-stroke-rest, #ccc); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+    .join-item.selected { border-color: var(--accent-fill-rest, #0f6cbd); box-shadow: 0 0 0 1px var(--accent-fill-rest, #0f6cbd); }
+    .join-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+
+@code {
+    /// <summary>A változattá teendő kérdés.</summary>
+    [Parameter] public Question Question { get; set; } = default!;
+    /// <summary>A választható feladatok (főkérdések, azonos típus), a legvalószínűbbek elöl.</summary>
+    [Parameter] public List<Question> Candidates { get; set; } = new();
+    [CascadingParameter] public IDialogInstance Dialog { get; set; } = default!;
+
+    private string filter = string.Empty;
+    private Question? selected;
+
+    private IEnumerable<Question> Filtered => string.IsNullOrWhiteSpace(filter)
+        ? Candidates
+        : Candidates.Where(q => q.Subject.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
+            || q.Title.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
+            || q.Text.Contains(filter, StringComparison.CurrentCultureIgnoreCase));
+}
