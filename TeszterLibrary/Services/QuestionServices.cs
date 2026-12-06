@@ -128,6 +128,13 @@ namespace TeszterLibrary.Services
 			if (!ok) Error = _service.ErrorMessage;
 			return ok;
 		}
+		/// <summary>Csoport nélküli saját kérdés felvétele a <paramref name="targetId"/> kérdés variánscsoportjába (azonos típus).</summary>
+		public async Task<bool> JoinVariantGroupAsync(Guid id, Guid targetId)
+		{
+			var ok = await _service.PutEmpty($"Question/{id}/JoinVariant/{targetId}");
+			if (!ok) Error = _service.ErrorMessage;
+			return ok;
+		}
 		public async Task<List<Question>> SearchQuestion(string search)
 		{
 			var list = await _service.Get<List<Question>>("Question");

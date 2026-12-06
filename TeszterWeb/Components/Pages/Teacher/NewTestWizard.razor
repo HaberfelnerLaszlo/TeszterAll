@@ -89,7 +89,8 @@
                     <FluentGridItem Xs="12" Sm="5" Style="overflow-y:auto;height:80vh">
                         <FluentStack Orientation="Microsoft.FluentUI.AspNetCore.Components.Orientation.Vertical" VerticalGap="5">
                             @* Egy feladat csak egyszer lehet a tesztben: a variánscsoport többi tagja sem választható. *@
-                            @foreach (var question in (questions ?? new()).Where(q => !VariantGroups.IsInTest(q, TesztQ)))
+                            @* A változatok nem önálló elemek: a főkérdés képviseli a feladatot (a Betekintésben válthatók). *@
+                            @foreach (var question in (questions ?? new()).Where(q => IsRepresentative(q) && !VariantGroups.IsInTest(q, TesztQ)))
                             {
                                 <div style="position:relative;width:100%">
                                     <Qview question="question"></Qview>
@@ -130,7 +131,7 @@
                                 var max = QuestionsIn(item);
                                 <tr>
                                     <td>@item.Name</td>
-                                    <td>@max</td>
+                                    <td>@max feladat@(VariantsIn(item) is var v && v > max ? $" ({v} változat)" : string.Empty)</td>
                                     <td>
                                         <FluentNumberInput TValue="int" Min="0" Max="@max" @bind-Value="@item.Count" aria-label="@($"{item.Name}: kiadott kérdések száma")" />
                                     </td>
@@ -420,17 +421,36 @@
     private int UnassignedCount
         => newTest.HasSection ? TesztQ.Count(q => !sections.Any(s => s.Id > 0 && s.Id == q.SectionId)) : 0;
 
-    /// <summary>Ha egy szekcióból csak néhány kérdés kerül ki, a kérdések pontszáma és ideje egyezzen meg.</summary>
+    /// <summary>
+    /// A feladatot a választható listában képviselő kérdés: a csoport első jóváhagyott tagja (főkérdés elöl), így piszkozat
+    /// főkérdés mellett is tesztbe tehető a feladat; ha mind piszkozat, a főkérdés.
+    /// </summary>
+    private bool IsRepresentative(Question question)
+    {
+        if (question.VariantGroupId is null) return true;
+        var members = VariantGroups.Members(question, allQuestions);
+        return (members.FirstOrDefault(m => !m.IsDraft) ?? members[0]).Id == question.Id;
+    }
+
+    /// <summary>A feladat kiadható (jóváhagyott) változatainak száma; 1, ha nincs variánsa.</summary>
+    private int ApprovedVariants(Question? question)
+        => question?.VariantGroupId is Guid g ? Math.Max(1, allQuestions.Count(x => x.VariantGroupId == g && !x.IsDraft)) : 1;
+
+    /// <summary>A szekció feladatainak összes (jóváhagyott) változata.</summary>
+    private int VariantsIn(TeszterLibrary.Model.Section section)
+        => section.Id == 0 ? 0 : TesztQ.Where(q => q.SectionId == section.Id).Sum(q => ApprovedVariants(q.Question));
+
+    /// <summary>
+    /// Szekció-figyelmeztetések: eltérő pont/idő, ha csak néhány feladat kerül ki (csupa variánsos szekcióban nem), és a
+    /// vegyes szekció variáns nélküli feladatai (VariantGroups.SectionWarnings).
+    /// </summary>
     private IEnumerable<string> SectionScoreWarnings()
     {
-        foreach (var section in sections)
+        foreach (var section in sections.Where(s => s.Id > 0))
         {
-            var items = TesztQ.Where(q => section.Id > 0 && q.SectionId == section.Id).ToList();
-            if (section.Count <= 0 || section.Count >= items.Count) continue;
-            if (items.Select(q => q.Score).Distinct().Count() > 1 || items.Select(q => q.Time).Distinct().Count() > 1)
-            {
-                yield return $"A(z) {section.Name} szekció kérdéseinek pontszáma vagy ideje eltér: a tanulók eltérő maximális pontszámot kaphatnak.";
-            }
+            var tasks = TesztQ.Where(q => q.SectionId == section.Id)
+                .Select(q => (q.Score, q.Time, ApprovedVariants(q.Question))).ToList();
+            foreach (var warning in VariantGroups.SectionWarnings(section.Name, section.Count, tasks)) yield return warning;
         }
     }
 
@@ -460,6 +480,7 @@
             options.Header.Title = "A kérdés megtekintése";
             options.Header.CloseAction.Visible = true;
             options.Parameters.Add("Content", data);
+            options.Parameters.Add(nameof(QADialog.Variants), VariantGroups.Members(q, allQuestions));
         });
 
         if (!result.Cancelled && result.Value != null)

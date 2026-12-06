@@ -100,6 +100,10 @@ namespace TeszterLibrary.Model
         /// változatát kapja. Csak a variáns-végpontok változtatják (Variáns készítése / Kivétel a csoportból).
         /// </summary>
         public Guid? VariantGroupId { get; set; }
+        /// <summary>
+        /// Publikus kérdés: később a közös kérdésbankban más tanárok is láthatják / átvehetik. Alapértelmezés: privát.
+        /// </summary>
+        public bool IsPublic { get; set; }
 	}
 	public enum QuestionType {All,SC,MC,TF,Open,Seq,Pair,Comp,Komp }
 	/// <summary>A kérdés állapota (a szerver Data.QuestionStatus-ával egyezik).</summary>
