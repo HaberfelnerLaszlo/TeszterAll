@@ -46,9 +46,19 @@
 				<option value="MC">@((MarkupString)"\U00002705") Több válaszos</option>
 				<option value="TF">@((MarkupString)"\U000023F3") Igaz-Hamis</option>
 				<option value="Open">@((MarkupString)"\U0001F4DD") Nyílt végű</option>
-				<option value="Seq"><img src="./rendez.svg" height="16" width="16"/> Sorbarendezés</option>
-				<option value="Pair"><img src="./pair.svg" height="16" width="16" />Párosítás</option>
-				<option value="Comp"><img src="./kieg.svg" height="16" width="16" />Kiegészítés</option>
+				<option value="Seq">Sorbarendezés</option>
+				<option value="Pair">Párosítás</option>
+				<option value="Comp">Kiegészítés</option>
+			</InputSelect>
+			</label>
+			<label>Állapot
+				<InputSelect id="qState" ValueChanged="StateChanged" TValue="QuestionStateFilter"
+							ValueExpression="@(()=>filter.State)" class=form-control>
+				<option value="All" selected>Összes állapot...</option>
+				<option value="Approved">Jóváhagyott</option>
+				<option value="Draft">Piszkozat</option>
+				<option value="NeedsImage">Képre vár</option>
+				<option value="PendingHelpers">Segítség-javaslattal</option>
 			</InputSelect>
 			</label>
 			<div class="d-inline">
@@ -115,50 +125,45 @@
 	}
 	private async Task NewFilter()
 	{
-		if (filter.Subject != string.Empty)
+		IEnumerable<Question> result = allQuestions;
+		if (filter.Subject != string.Empty) result = result.Where(q => q.Subject == filter.Subject);
+		if (filter.QType != 0) result = result.Where(q => q.QType == filter.QType);
+		if (filter.Title != string.Empty) result = result.Where(q => q.Title == filter.Title);
+		if (filter.MinGrade > 1) result = result.Where(q => q.MinGrade >= filter.MinGrade);
+		if (filter.MaxGrade < 12) result = result.Where(q => q.MaxGrade <= filter.MaxGrade);
+		result = result.Where(q => MatchesState(q, filter.State));
+		if (filter.SearchText.Length > 0)
 		{
-			Questions = allQuestions.Where(q => q.Subject == filter.Subject).ToList();
+			// A szövegben, a HTML-jelölések (és a beágyazott képek adatai) nélkül.
+			result = result.Where(q => q.Title.Contains(filter.SearchText, StringComparison.CurrentCultureIgnoreCase)
+				|| PlainText(q.Text).Contains(filter.SearchText, StringComparison.CurrentCultureIgnoreCase));
 		}
-		else Questions = allQuestions.ToList();
-		if (filter.QType != 0)
-		{
-			Questions = Questions.Where(q => q.QType == filter.QType).ToList();
-		}
-		//else Questions = allQuestions.ToList();
-		if (filter.Title != string.Empty)
-		{
-			Questions = Questions.Where(q => q.Title == filter.Title).ToList();
-		}
-		if (filter.MinGrade > 1)
-		{
-			Questions = Questions.Where(q => q.MinGrade >= filter.MinGrade).ToList();
-		}
-		if (filter.MaxGrade < 12)
-		{
-			Questions = Questions.Where(q => q.MaxGrade <= filter.MaxGrade).ToList();
-		}
-		if (filter.SearchText.Length>0)
-		{
-			await SearchChanged(filter.SearchText);
-			return;
-		}
+		Questions = result.ToList();
 		await QuestionsChanged.InvokeAsync(Questions);
 	}
+
+	/// <summary>Az „Állapot” szűrő feltétele.</summary>
+	public static bool MatchesState(Question q, QuestionStateFilter state) => state switch
+	{
+		QuestionStateFilter.Approved => !q.IsDraft,
+		QuestionStateFilter.Draft => q.IsDraft,
+		QuestionStateFilter.NeedsImage => q.NeedsImage,
+		QuestionStateFilter.PendingHelpers => (q.Helpers ?? new()).Any(h => h.IsDraft),
+		_ => true,
+	};
+
+	private static string PlainText(string? html)
+		=> string.IsNullOrEmpty(html) ? string.Empty : System.Text.RegularExpressions.Regex.Replace(html, "<[^>]*>", " ");
+
 	private async Task SearchChanged(string args)
 	{
-		if (args!=null)
-		{
-			filter.SearchText = args;
-			if (filter.SearchText.Length>0)
-			{
-				Questions = Questions.Where(q => q.Title.Contains(filter.SearchText) || q.Text.Contains(filter.SearchText)).ToList();
-			}
-			else
-			{
-				Questions = allQuestions.ToList();
-			}
-			await QuestionsChanged.InvokeAsync(Questions);
-		}
+		filter.SearchText = args ?? string.Empty;
+		await NewFilter();
+	}
+	async Task StateChanged(QuestionStateFilter state)
+	{
+		filter.State = state;
+		await NewFilter();
 	}
 	private async Task SubjectlistChanged(string arg)
 	{

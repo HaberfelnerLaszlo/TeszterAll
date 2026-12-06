@@ -83,6 +83,19 @@ namespace TeszterLibrary.Model
         [NotMapped]
         public bool IsDraft => Status == QuestionStatus.Draft;
         /// <summary>
+        /// Képre vár: a kérdés, egy válasz vagy segítség szövegében [KÉP: …] helyőrző maradt (az AI nem tudta átrajzolni az
+        /// ábrát). Amíg igaz, a kérdés nem hagyható jóvá (a szerver is elutasítja): a tanárnak a szerkesztőben kell
+        /// beillesztenie a képet és törölnie a jelölőt. Helyben számolt, így szerkesztés után azonnal frissül.
+        /// </summary>
+        [NotMapped]
+        public bool NeedsImage
+            => new[] { Text }.Concat((Answers ?? new()).Select(a => a.Text)).Concat((Helpers ?? new()).Select(h => h.Text))
+                .Any(t => !string.IsNullOrEmpty(t) && ImagePlaceholder.IsMatch(t));
+
+        /// <summary>[KÉP: …] vagy [KEP: …] helyőrző (a szerver QuestionValidator.ImagePlaceholder mintája).</summary>
+        public static readonly System.Text.RegularExpressions.Regex ImagePlaceholder = new(
+            @"\[\s*K[ÉE]P\s*:[^\]]*\]", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        /// <summary>
         /// Variánscsoport: ugyanannak a feladatnak a változatai közös azonosítóval. A tesztben a tanuló a csoport egyik
         /// változatát kapja. Csak a variáns-végpontok változtatják (Variáns készítése / Kivétel a csoportból).
         /// </summary>
