@@ -42,6 +42,10 @@
                         {
                             <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="@(context.Origin == "ai" ? "AI piszkozat" : "Piszkozat")" Title="Piszkozat: jóváhagyásig nem tehető tesztbe" />
                         }
+                        @if (context.NeedsImage)
+                        {
+                            <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Danger" Content="Képre vár" Title="A [KÉP: …] helyére illeszd be a képet a szerkesztőben; addig nem hagyható jóvá" />
+                        }
                         @if (PendingHelpers(context) is > 0 and var pending)
                         {
                             <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Informative" Content="@($"{pending} javaslat")" Title="@($"{pending} segítség-javaslat: jóváhagyásig a tanulók nem látják")" />
@@ -105,7 +109,7 @@
         @* Piszkozatot nem lehet tesztbe tenni, ezért ott a „Teszthez add” helyén a jóváhagyás áll (a gombok kiférnek). *@
         @if (context.IsDraft)
         {
-            <FluentButton Title="Kérdés jóváhagyása (utána tesztbe tehető)" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Checkmark())" OnClick="@(() => ApproveAsync(context))" />
+            <FluentButton Title="@(context.NeedsImage ? "Képre vár: előbb illeszd be a képet a szerkesztőben" : "Kérdés jóváhagyása (utána tesztbe tehető)")" IconEnd="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Checkmark())" OnClick="@(() => ApproveAsync(context))" Disabled="context.NeedsImage" />
         }
         else
         {
@@ -178,14 +182,21 @@
     /// <summary>Piszkozat jóváhagyása: a lista helyben frissül (a forráskérdés állapota is).</summary>
     private async Task ApproveAsync(QuestionListView question)
     {
-        if (!await QuestionService.ApproveAsync(question.Id))
+        var approved = await QuestionService.ApproveAsync(question.Id);
+        if (approved is null)
         {
-            ToastService.ShowError("A jóváhagyás nem sikerült.");
+            ToastService.ShowError($"A jóváhagyás nem sikerült. {QuestionService.Error}");
             return;
         }
-        question.Status = QuestionStatus.Approved;
-        var source = questions.FirstOrDefault(q => q.Id == question.Id);
-        if (source is not null) source.Status = QuestionStatus.Approved;
+        // A beágyazott képek a képtárba kerültek: a lista a friss (/uploads/… címes) szöveget mutassa és szerkessze.
+        foreach (var item in new Question?[] { question, questions.FirstOrDefault(q => q.Id == question.Id) })
+        {
+            if (item is null) continue;
+            item.Status = QuestionStatus.Approved;
+            item.Text = approved.Text;
+            item.Answers = approved.Answers;
+            item.Helpers = approved.Helpers ?? new();
+        }
         ToastService.ShowSuccess("Jóváhagyva: a kérdés tesztbe tehető.");
     }
     /// <summary>A kérdés variánscsoportjának mérete (a betöltött kérdések közül); 0, ha nincs csoportja.</summary>

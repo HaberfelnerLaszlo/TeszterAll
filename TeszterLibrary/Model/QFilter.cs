@@ -14,5 +14,20 @@ namespace TeszterLibrary.Model
         public QuestionType QType { get; set; } = QuestionType.All;
         public int MinGrade { get; set; } = 1;
         public int MaxGrade { get; set; } = 12;
+        /// <summary>Állapot szerinti szűrés (jóváhagyott / piszkozat / képre vár / segítség-javaslattal).</summary>
+        public QuestionStateFilter State { get; set; } = QuestionStateFilter.All;
+    }
+    /// <summary>A kérdésbank „Állapot” szűrője.</summary>
+    public enum QuestionStateFilter
+    {
+        All,
+        /// <summary>Jóváhagyott (tesztbe tehető).</summary>
+        Approved,
+        /// <summary>Piszkozat (pl. az AI készítette, jóváhagyásra vár).</summary>
+        Draft,
+        /// <summary>Piszkozat, amelybe a tanárnak kell beillesztenie egy képet ([KÉP: …] helyőrző).</summary>
+        NeedsImage,
+        /// <summary>Jóváhagyásra váró segítség-javaslata van.</summary>
+        PendingHelpers,
     }
 }

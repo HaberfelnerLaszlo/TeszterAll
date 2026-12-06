@@ -1,4 +1,5 @@
 ﻿using TeszterLibrary.Model;
+using TeszterLibrary.Services.Images;
 
 namespace TeszterLibrary.Services
 {
@@ -6,12 +7,15 @@ namespace TeszterLibrary.Services
 	{
 		#region Private members
 		private readonly TeszterApiService _service;
+		private readonly IImageStorage? _images;
 		public string Error = string.Empty;
 		#endregion
 		#region Constructor
-		public QuestionServices(TeszterApiService service)
+		/// <param name="images">A képtár (a webszerveren); a jóváhagyáskor ide kerülnek a beágyazott képek. Nélküle (pl. tesztben) a jóváhagyás képmentés nélkül fut.</param>
+		public QuestionServices(TeszterApiService service, IImageStorage? images = null)
 		{
 			_service = service;
+			_images = images;
 		}
 		#endregion
 		#region Public methods
@@ -36,12 +40,69 @@ namespace TeszterLibrary.Services
 			if (list == null) { Error = _service.ErrorMessage; return default; }
 			return list.Where(q => q.CreatedBy == UserId).ToList();
 		}
-		/// <summary>Piszkozat kérdés jóváhagyása (csak a saját kérdés); utána tesztbe tehető.</summary>
-		public async Task<bool> ApproveAsync(Guid id)
+		/// <summary>
+		/// Piszkozat kérdés jóváhagyása (csak a saját kérdés); utána tesztbe tehető. Előtte a beágyazott (data:image) képeket –
+		/// pl. az AI által rajzolt ábrákat – a képtárba menti és a kérdésben a /uploads/… címükre cseréli, ahogy a szerkesztő
+		/// mentése is. Képre váró ([KÉP: …]) kérdést nem hagy jóvá. Siker esetén a friss kérdést adja vissza, különben null-t
+		/// (az ok az <see cref="Error"/>-ban).
+		/// </summary>
+		public async Task<Question?> ApproveAsync(Guid id)
 		{
-			var ok = await _service.PutEmpty($"Question/{id}/Approve");
-			if (!ok) Error = _service.ErrorMessage;
-			return ok;
+			Error = string.Empty;
+			var question = await _service.Get<Question>($"Question/{id}");
+			if (question is null)
+			{
+				Error = _service.ErrorMessage;
+				return null;
+			}
+			if (question.NeedsImage)
+			{
+				Error = "A kérdés képre vár: illeszd be a képet a szerkesztőben a [KÉP: …] jelölő helyére, és töröld a jelölőt.";
+				return null;
+			}
+			if (!await StoreEmbeddedImagesAsync(question)) return null;
+			if (!await _service.PutEmpty($"Question/{id}/Approve"))
+			{
+				Error = _service.ErrorMessage;
+				return null;
+			}
+			question.Status = QuestionStatus.Approved;
+			return question;
+		}
+
+		/// <summary>A kérdés szövegeiben lévő beágyazott képek mentése a képtárba (és a kérdés frissítése a szerveren).</summary>
+		private async Task<bool> StoreEmbeddedImagesAsync(Question question)
+		{
+			if (_images is null) return true;
+			var warnings = new List<string>();
+			var changed = false;
+			async Task<string> Store(string text)
+			{
+				if (string.IsNullOrEmpty(text) || !text.Contains("data:image", StringComparison.OrdinalIgnoreCase)) return text;
+				var result = await _images.ProcessEditorHtmlAsync(text);
+				if (result.IsRejected || result.Warnings.Count > 0)
+				{
+					warnings.AddRange(result.Warnings);
+					return text;
+				}
+				changed = true;
+				return result.Html;
+			}
+			question.Text = await Store(question.Text);
+			foreach (var a in question.Answers ?? new()) a.Text = await Store(a.Text);
+			foreach (var h in question.Helpers ?? new()) h.Text = await Store(h.Text);
+			if (warnings.Count > 0)
+			{
+				Error = "A kérdés képeit nem sikerült menteni: " + string.Join(" ", warnings.Distinct());
+				return false;
+			}
+			if (!changed) return true;
+			var updated = await UpdateQuestionAsync(question);
+			if (updated is null) return false;
+			question.Text = updated.Text;
+			question.Answers = updated.Answers;
+			question.Helpers = updated.Helpers;
+			return true;
 		}
 		/// <summary>A kérdés segítség-javaslatainak jóváhagyása (csak a saját kérdés); utána a tanulók is kérhetik őket.</summary>
 		public async Task<bool> ApproveHelpersAsync(Guid id)
