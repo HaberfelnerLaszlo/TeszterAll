@@ -6,7 +6,7 @@
         {
             var answer = a;
             <div class="answer-input">
-                <FluentTextInput Placeholder="Írd ide a válaszod..." Value="@answer.Text" ReadOnly="@(!Next.HasDelegate)" ValueChanged="@((string e) => answer.Text = e)" Width="100%" aria-label="Válasz" />
+                <FluentTextInput Placeholder="Írd ide a válaszod..." Value="@answer.Text" ReadOnly="@ReadOnly" ValueChanged="@((string e) => answer.Text = e)" Width="100%" aria-label="Válasz" />
                 @if (IsChecked)
                 {
                     <AnswerResult Correct="answer.Result" />
@@ -23,6 +23,9 @@
     [Parameter] public EventCallback<List<AnswerView>> Next { get; set; }
     [Parameter] public EventCallback<List<AnswerView>> CallCheck { get; set; }
     string answerText = string.Empty;
+    // Csak az eredménynézetben (nincs se Next, se ellenőrzés) csak olvasható. Régen a Next hiánya döntött, így a
+    // kérdésbank Betekintésében (csak CallCheck) nem lehetett beírni a választ.
+    bool ReadOnly => !Next.HasDelegate && !CallCheck.HasDelegate;
     protected override void OnParametersSet()
     {
         answerText = Answers[0].Text;
