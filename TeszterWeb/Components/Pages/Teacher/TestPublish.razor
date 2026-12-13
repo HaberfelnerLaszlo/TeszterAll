@@ -8,7 +8,11 @@
 @inject ILogger<TestPublish> _logger
 @inject IToastService toastService
 
-@if (NewTest.HasSection)
+@if (!ready)
+{
+    <FluentProgressRing />
+}
+else if (NewTest.HasSection)
 {
     <PublicTest Teszt="NewTest" UserId="@userId" Published="@(() => navi.NavigateTo("/"))" sections="sections"></PublicTest>
 }
@@ -21,6 +25,9 @@ else
     [Parameter] public int TestId { get; set; }
     public Test NewTest { get; set; } = new();
     string userId = string.Empty;
+    // A PublicTest csak a teszt és a felhasználó betöltése után jelenhet meg: korábban az első (aszinkron betöltés
+    // közbeni) kirajzoláskor üres teszttel és üres UserId-val indult, és a Graph csoport-lekérdezése (users//classes) hibát dobott.
+    bool ready = false;
     List<TeszterLibrary.Model.Section> sections = new();
 
     protected async override Task OnInitializedAsync()
@@ -56,5 +63,6 @@ else
             }
             sections =  list;
         }
+        ready = true;
     }
 }

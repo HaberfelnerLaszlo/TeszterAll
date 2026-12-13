@@ -137,6 +137,27 @@ namespace TeszterLibrary.Services
 			var uri = $"TUser/Hint/{tUserId}/{testQuestionId}" + (answerId is int a ? $"?answerId={a}" : string.Empty);
 			return await _service.PostAs<HelperView>(uri);
 		}
+		/// <summary>A tanuló megoldás-képei és (időkorlátos tesztnél) a csatolás határideje.</summary>
+		/// <param name="allAttempts">Igaz: minden próbálkozás képe (az eredményoldalnak; a befejezés után már a következő próbálkozás az aktuális).</param>
+		public async Task<SolutionImageState?> GetSolutionImages(int tUserId, bool allAttempts = false)
+		{
+			var response = await _service.Get<SolutionImageState?>($"TUser/SolutionImages/{tUserId}" + (allAttempts ? "?all=true" : string.Empty));
+			if (response is null) ErrorMessage = _service.ErrorMessage;
+			return response;
+		}
+		/// <summary>A webes tárba már elmentett kép csatolása egy tesztkérdéshez.</summary>
+		public async Task<SolutionImageView?> AddSolutionImage(int tUserId, int testQuestionId, string url)
+		{
+			var response = await _service.PostAs<SolutionImageView>($"TUser/SolutionImages/{tUserId}", new SolutionImageUpload { TestQuestionId = testQuestionId, Url = url });
+			if (response is null) ErrorMessage = _service.ErrorMessage;
+			return response;
+		}
+		public async Task<bool> DeleteSolutionImage(int tUserId, int imageId)
+		{
+			var ok = await _service.Delete($"TUser/SolutionImages/{tUserId}/{imageId}");
+			if (!ok) ErrorMessage = _service.ErrorMessage;
+			return ok;
+		}
 		public async Task<TestUser?> AddTestUser(TestUser testUser)
 		{
 			try

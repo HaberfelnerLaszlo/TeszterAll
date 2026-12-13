@@ -19,9 +19,13 @@ services:
       - teszter-uploads:/app/App_Data/uploads
       # A felhasználók token-gyorsítótára (titkosítva): újratelepítés után sem kell újra bejelentkezni.
       - teszter-tokencache:/app/App_Data/tokencache
+      # A helyi nyilvántartás (kezdőlap csoportjai) SQLite-fájlja: újraindítás/újratelepítés után is megvan.
+      - teszter-localdb:/app/App_Data/localdb
 
 volumes:
   teszter-uploads:
     name: teszter-uploads   # rögzített név (a compose különben a mappanévvel előtagolná)
   teszter-tokencache:
     name: teszter-tokencache
+  teszter-localdb:
+    name: teszter-localdb

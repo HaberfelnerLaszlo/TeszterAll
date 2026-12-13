@@ -41,7 +41,14 @@ builder.Services.AddExceptionHandler<MsalUiRequiredExceptionHandler>();   // az 
 // nyilvános Index oldal nem lenne interaktív. A védelem helyette oldalszinten van:
 // Components/Pages/_Imports.razor ([Authorize]) + mappánként szerepkör (Teacher/, Student/, Feladat/),
 // a nyilvános oldalak pedig [AllowAnonymous]-t kapnak (Index, Error).
-builder.Services.AddDbContextFactory<TeszterLocalDB>(opt => opt.UseInMemoryDatabase("Teszter"));   // gyártó: Blazor Serveren műveletenként új DbContext (lásd GroupsService)
+// A helyi nyilvántartás (a kezdőlap csoportlistájának nevei) SQLite-fájlban (App_Data/localdb, Dockerben kötet). Régen
+// memóriában volt: a web újraindítása után a bejelentkezés nélküli kezdőlapon nem volt választható csoport, amíg egy
+// tanár meg nem nyitotta az "Osztálynak" oldalt. Gyártó: Blazor Serveren műveletenként új DbContext (lásd GroupsService).
+var localDbPath = builder.Configuration["LocalDb:Path"] is { Length: > 0 } configuredLocalDb
+    ? configuredLocalDb
+    : Path.Combine(builder.Environment.ContentRootPath, "App_Data", "localdb", "teszter-local.db");
+Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(localDbPath))!);
+builder.Services.AddDbContextFactory<TeszterLocalDB>(opt => opt.UseSqlite($"Data Source={localDbPath}"));
 builder.Services.AddControllersWithViews()
     .AddMicrosoftIdentityUI();
 builder.Services.AddRazorComponents()
@@ -86,6 +93,11 @@ builder.Services.AddScoped<GlobalData>();
 builder.Services.AddScoped<FolderData>();
 
 var app = builder.Build();
+// A helyi SQLite-adatbázis táblái (egy egyszerű gyorsítótár-tábla: migráció helyett elég a létrehozás, ha hiányzik).
+using (var localDb = app.Services.GetRequiredService<IDbContextFactory<TeszterLocalDB>>().CreateDbContext())
+{
+    localDb.Database.EnsureCreated();
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

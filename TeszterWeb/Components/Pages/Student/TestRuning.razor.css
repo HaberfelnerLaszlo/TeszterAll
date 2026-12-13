@@ -46,3 +46,17 @@
     gap: var(--spacingHorizontalS);
     margin-top: var(--spacingVerticalM);
 }
+
+.test-screen__solutions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacingVerticalM);
+    width: 100%;
+    margin-top: var(--spacingVerticalL);
+    text-align: left;
+}
+
+.test-screen__solution {
+    padding-top: var(--spacingVerticalS);
+    border-top: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+}

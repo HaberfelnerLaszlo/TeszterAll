@@ -39,6 +39,11 @@ namespace TeszterLibrary.Model
         /// </summary>
         public bool HasSection { get; set; } = false;
         /// <summary>
+        /// Időkorlátos tesztnél a megoldás-képek utólagos csatolására adott idő percben (a próbálkozás utolsó válaszától).
+        /// </summary>
+        [Range(5, 240, ErrorMessage = "Az értéknek 5 és 240 perc között kell lennie!")]
+        public int SolutionUploadMinutes { get; set; } = 30;
+        /// <summary>
         /// Időt mérni kell?
         /// </summary>
         public bool IsTimer { get; set; } = true;

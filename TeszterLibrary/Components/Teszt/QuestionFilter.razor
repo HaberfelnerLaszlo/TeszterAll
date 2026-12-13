@@ -85,30 +85,52 @@
 	private List<string> titles = new();
 	IEnumerable<int> Grades = new int[2] { 1, 12 };
 	Dictionary<string, string> valuePairs = new();
-	bool HasQuestion = false;
+	private List<Question>? _source;      // a szülőtől kapott teljes lista (élő hivatkozás)
+	private List<Question>? _emitted;     // az utoljára visszaadott szűrt lista (ezt a szülő visszaküldi: nem új forrás)
+	private int _sourceCount = -1;
+
+	/// <summary>
+	/// Új forráslista (pl. mentés után újratöltött kérdések) vagy változott darabszám: a választólisták újraépülnek, és
+	/// aktív szűrőnél újra szűrünk. Régen csak az első, nem üres listát jegyezte meg, így az újonnan mentett kérdés
+	/// az oldal újratöltéséig nem volt kereshető / szűrhető.
+	/// </summary>
+	protected override async Task OnParametersSetAsync()
+	{
+		if (Questions is null || ReferenceEquals(Questions, _emitted)) return;
+		if (ReferenceEquals(Questions, _source) && Questions.Count == _sourceCount)
+		{
+			// A szülő újrarajzolása a teljes listát küldte vissza: aktív szűrőnél a szűrt nézet maradjon.
+			if (IsFiltering) await NewFilter();
+			return;
+		}
+		_source = Questions;
+		_sourceCount = Questions.Count;
+		allQuestions = Questions;
+		RebuildOptions();
+		if (IsFiltering) await NewFilter();
+	}
+
+	private bool IsFiltering => filter.Subject != string.Empty || filter.Title != string.Empty || filter.QType != QuestionType.All
+		|| filter.MinGrade > 1 || filter.MaxGrade < 12 || filter.State != QuestionStateFilter.All || filter.SearchText.Length > 0;
+
+	/// <summary>A tantárgy- és témakörválasztó elemei a teljes listából (a kiválasztott tantárgy témaköreivel).</summary>
+	private void RebuildOptions()
+	{
+		subjects.Clear();
+		titles.Clear();
+		valuePairs.Clear();
+		foreach (var item in allQuestions)
+		{
+			if (!subjects.Contains(item.Subject)) subjects.Add(item.Subject);
+			if (valuePairs.TryAdd(item.Title, item.Subject) && (filter.Subject == string.Empty || item.Subject == filter.Subject))
+			{
+				titles.Add(item.Title);
+			}
+		}
+	}
 
 	protected override void OnAfterRender(bool firstRender)
 	{
-		if (firstRender || !HasQuestion)
-		{
-			if (Questions.Count>0)
-			{
-				HasQuestion = true;
-				allQuestions = Questions.ToList();
-				foreach (var item in Questions) 
-				{
-					if (!subjects.Contains(item.Subject))
-					{
-						subjects.Add(item.Subject);
-					}
-					if (!titles.Contains(item.Title))
-					{
-						valuePairs.Add(item.Title, item.Subject);
-						titles.Add(item.Title);
-					}
-				}
-			}
-		}
 		if (Subject!= null && Subject!=string.Empty)
 		{
 			filter.Subject = Subject;
@@ -134,6 +156,7 @@
 				|| PlainText(q.Description).Contains(filter.SearchText, StringComparison.CurrentCultureIgnoreCase));
 		}
 		Questions = result.ToList();
+		_emitted = Questions;
 		await QuestionsChanged.InvokeAsync(Questions);
 	}
 

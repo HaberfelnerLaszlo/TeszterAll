@@ -1,0 +1,141 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.Extensions.Options
+@using TeszterLibrary.Services.Images
+@using TeszterLibrary.ViewModel.Test
+@inject IImageStorage ImageStorage
+@inject IOptions<ImageStorageOptions> ImageOptions
+@inject TestUserServices tuService
+@inject ILogger<SolutionImageUpload> _logger
+@* Megoldás-kép(ek) feltöltése egy tesztkérdéshez. A böngésző kicsinyíti a fotót (telefonról is), a kép a webes tárba
+   kerül, a hivatkozását az API rögzíti (jogosultság, határidő és darabszám a szerveren). *@
+<div class="solution-upload">
+    <div class="solution-upload__header">
+        <FluentIcon Value="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size20.Camera())" Color="Color.Accent" />
+        <FluentText Weight="TextWeight.Semibold">@Title</FluentText>
+        <FluentText Size="TextSize.Size200" Class="solution-upload__count">@Mine.Count / @Max kép</FluentText>
+    </div>
+    @if (Mine.Count > 0)
+    {
+        <div class="solution-upload__thumbs">
+            @foreach (var image in Mine)
+            {
+                var current = image;
+                <div class="solution-upload__thumb">
+                    <a href="@current.Url" target="_blank" rel="noopener" title="Megnyitás nagyban">
+                        <img src="@current.Url" alt="Feltöltött megoldás" />
+                    </a>
+                    @if (!Disabled)
+                    {
+                        <FluentButton Appearance="ButtonAppearance.Subtle" Title="Kép törlése" aria-label="Kép törlése"
+                                      IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Delete())"
+                                      Disabled="busy" OnClick="@(() => DeleteAsync(current))" />
+                    }
+                </div>
+            }
+        </div>
+    }
+    @if (!Disabled && Mine.Count < Max)
+    {
+        <label class="solution-upload__pick @(busy ? "is-busy" : null)">
+            <InputFile OnChange="UploadAsync" accept="image/*" multiple disabled="@busy" />
+            <FluentIcon Value="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size20.ImageAdd())" Color="Color.Accent" />
+            <span>@(busy ? "Feltöltés..." : "Kép kiválasztása vagy fényképezés")</span>
+        </label>
+    }
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="true" OnDismissed="@(() => error = string.Empty)">@error</FluentMessageBar>
+    }
+</div>
+
+@code {
+    /// <summary>TestUser azonosító.</summary>
+    [Parameter] public int TestUserId { get; set; }
+    [Parameter] public int TestQuestionId { get; set; }
+    [Parameter] public string Title { get; set; } = "Megoldás csatolása képpel";
+    /// <summary>A tanuló képei (több kérdés közös listája is lehet: csak az ehhez a kérdéshez tartozók látszanak).</summary>
+    [Parameter] public List<SolutionImageView> Images { get; set; } = new();
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private const int Max = 5;              // a szerver is ennyit enged (TestUserService.MaxSolutionImages)
+    private const int MaxSide = 1600;       // a kicsinyített kép hosszabbik oldala (olvasható számolás, kis fájl)
+    bool busy;
+    string error = string.Empty;
+
+    List<SolutionImageView> Mine => Images.Where(i => i.TestQuestionId == TestQuestionId).ToList();
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        error = string.Empty;
+        busy = true;
+        try
+        {
+            foreach (var file in e.GetMultipleFiles(Max))
+            {
+                if (Mine.Count >= Max)
+                {
+                    error = $"Egy feladathoz legfeljebb {Max} kép csatolható.";
+                    break;
+                }
+                if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                {
+                    error = "Csak kép tölthető fel.";
+                    continue;
+                }
+                // A böngésző JPEG-be kicsinyíti: a telefonos fotó (több MB) így a tár 2 MB-os korlátja alá kerül.
+                var resized = await file.RequestImageFileAsync("image/jpeg", MaxSide, MaxSide);
+                var limit = ImageOptions.Value.MaxImageBytes;
+                using var ms = new MemoryStream();
+                await using (var stream = resized.OpenReadStream(limit))
+                {
+                    await stream.CopyToAsync(ms);
+                }
+                var saved = await ImageStorage.SaveDataUriAsync($"data:image/jpeg;base64,{Convert.ToBase64String(ms.ToArray())}");
+                if (!saved.IsSuccess)
+                {
+                    error = saved.Error ?? "A kép mentése nem sikerült.";
+                    continue;
+                }
+                var image = await tuService.AddSolutionImage(TestUserId, TestQuestionId, saved.Url!);
+                if (image is null)
+                {
+                    error = string.IsNullOrEmpty(tuService.ErrorMessage) ? "A kép csatolása nem sikerült." : tuService.ErrorMessage;
+                    break;
+                }
+                Images.Add(image);
+            }
+            await OnChanged.InvokeAsync();
+        }
+        catch (IOException ex)
+        {
+            error = "A kép túl nagy vagy nem olvasható.";
+            _logger.LogWarning(ex, "Megoldás-kép feltöltése nem sikerült.");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task DeleteAsync(SolutionImageView image)
+    {
+        busy = true;
+        try
+        {
+            if (await tuService.DeleteSolutionImage(TestUserId, image.Id))
+            {
+                Images.Remove(image);
+                await OnChanged.InvokeAsync();
+            }
+            else
+            {
+                error = string.IsNullOrEmpty(tuService.ErrorMessage) ? "A kép törlése nem sikerült." : tuService.ErrorMessage;
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

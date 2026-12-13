@@ -64,6 +64,10 @@ namespace TeszterLibrary.ViewModel
         /// A teszthez rendelt felhasználó azonosító
         /// </summary>
         public int TestUserId { get; set; }
+        /// <summary>
+        /// Időkorlátos tesztnél a megoldás-képek utólagos csatolására adott idő (perc).
+        /// </summary>
+        public int SolutionUploadMinutes { get; set; } = 30;
 
     }
 }

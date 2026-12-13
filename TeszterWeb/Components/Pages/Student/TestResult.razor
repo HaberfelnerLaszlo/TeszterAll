@@ -2,6 +2,7 @@
 @page "/Student/testResult/{i:int}"
 @inject TestLoader loader
 @inject TestQuestionUserServices tquService
+@inject TestUserServices tuService
 @inject NavigationManager navi
 @inject IToastService toastService
 @inject ILogger<TestResult> logger
@@ -20,6 +21,8 @@
     <hr/>
     foreach (var actualq in shown)
     {
+        var waiting = pending.Contains(actualq);
+        var marks = !waiting;
         <FluentCard>
             @if (actualq.QuestionType == QuestionType.Comp)
             {
@@ -30,36 +33,58 @@
                 <FluentText As="TextTag.Paragraph" Size="TextSize.Size400" Weight="TextWeight.Semibold">@SafeHtml.Markup(actualq.QuestionText)</FluentText>
             }
 
-            <FluentText Block="true">Kapott pontok: @actualq.Score pont</FluentText>
+            @if (waiting)
+            {
+                @* Kézi pontozású (pl. képes megoldás) vagy automatikusan el nem dönthető válasz: a 0 pont még nem végleges. *@
+                <div class="pending-score" role="status">
+                    <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning">⏳ Tanári pontozásra vár</FluentBadge>
+                    <FluentText Size="TextSize.Size200">A pontszámot a tanár adja meg; amíg nem pontozza, az összesítésben 0 ponttal szerepel.</FluentText>
+                </div>
+            }
+            else
+            {
+                <FluentText Block="true">Kapott pontok: @actualq.Score pont</FluentText>
+            }
             @switch (actualq.QuestionType)
             {
                 case QuestionType.SC:
-                    <Test_choise Type="@("radio")" Answers="actualq.Answers" IsCheck="false" IsChecked="true" />
+                    <Test_choise Type="@("radio")" Answers="actualq.Answers" IsCheck="false" IsChecked="marks" />
                     break;
                 case QuestionType.MC:
-                    <Test_choise Type="@("checkbox")" Answers="actualq.Answers" IsCheck="false" IsChecked="true" />
+                    <Test_choise Type="@("checkbox")" Answers="actualq.Answers" IsCheck="false" IsChecked="marks" />
                     break;
                 case QuestionType.TF:
-                    <Test_TF Answers="actualq.Answers" IsCheck="false" IsChecked="true" />
+                    <Test_TF Answers="actualq.Answers" IsCheck="false" IsChecked="marks" />
                     break;
                 case QuestionType.Open:
-                    <Test_open Answers="actualq.Answers" IsCheck="false" IsChecked="true" />
+                    <Test_open Answers="actualq.Answers" IsCheck="false" IsChecked="marks" />
                     break;
                 case QuestionType.Seq:
-                    <Test_sequence Answers="actualq.Answers" IsCheck="false" IsChecked="true" />
+                    <Test_sequence Answers="actualq.Answers" IsCheck="false" IsChecked="marks" />
                     break;
                 case QuestionType.Pair:
-                    <Test_pair Answers="actualq.Answers" IsCheck="false" IsChecked="true" />
+                    <Test_pair Answers="actualq.Answers" IsCheck="false" IsChecked="marks" />
                     break;
                 case QuestionType.Comp:
-                    <Test_comp Answers="actualq.Answers" Texts="@actualq.QuestionText" IsCheck="false" IsChecked="true" />
+                    <Test_comp Answers="actualq.Answers" Texts="@actualq.QuestionText" IsCheck="false" IsChecked="marks" />
                     break;
                 case QuestionType.Komp:
-                    <Test_komp Answers="actualq.Answers" Texts="@actualq.QuestionText" IsCheck="false" IsChecked="true" />
+                    <Test_komp Answers="actualq.Answers" Texts="@actualq.QuestionText" IsCheck="false" IsChecked="marks" />
                     break;
                 default:
         <p>Nem tudom mi történt! </p>@actualq.QuestionType.ToString()
                     break;
+            }
+            @{ var own = images.Where(im => im.TestQuestionId == actualq.TestQuestionId && im.Attempt == actual).ToList(); }
+            @if (own.Count > 0)
+            {
+                <FluentText Block="true" Size="TextSize.Size200">Csatolt megoldás-képeid:</FluentText>
+                <div class="solution-thumbs">
+                    @foreach (var im in own)
+                    {
+                        <a href="@im.Url" target="_blank" rel="noopener" title="Megnyitás nagyban"><img src="@im.Url" alt="Csatolt megoldás" /></a>
+                    }
+                </div>
             }
         </FluentCard>
         <br />
@@ -84,6 +109,9 @@ else
     // más változat lehet).
     List<QuestionView> shown = new();
     List<TestQuestionUser> testQuestionUsers = new();
+    // Az aktuális próbálkozás tanári pontozásra váró kérdései (TestQuestionUser.IsRated: a tanár pontozása törli).
+    HashSet<QuestionView> pending = new();
+    List<SolutionImageView> images = new();
     bool noError = true;
     int max = 1, actual=1;
     int[] tabs = {1};
@@ -124,6 +152,11 @@ else
                 return;
             }
 
+            // A csatolt megoldás-képek (csak képes kérdéseknél vannak); hiba esetén a kép nélkül is megjelenik az eredmény.
+            if (questions.Any(q => q.SolutionImage))
+            {
+                images = (await tuService.GetSolutionImages(i, allAttempts: true))?.Images ?? new();
+            }
             max = testQuestionUsers.LastOrDefault()?.ReplacedNumber ?? 1;
             tabs = new int[max];
             for (int n = 0; n < max; n++)
@@ -151,6 +184,7 @@ else
     void ActualQuestion(int i)
     {
         shown = new();
+        pending = new();
         if (testQuestionUsers.Count > 0)
         {
             foreach (var tqu in testQuestionUsers.Where(t => t.ReplacedNumber == i))
@@ -159,6 +193,7 @@ else
                 if (actualQ is null) continue;
                 shown.Add(actualQ);
                 actualQ.Score = tqu.Score;
+                if (tqu.IsRated) pending.Add(actualQ);
                 tqu.Answers!.ForEach(tqa =>
                 {
                     var actualA = actualQ.Answers!.FirstOrDefault(a => a.AnswerId == tqa.AnswerId);

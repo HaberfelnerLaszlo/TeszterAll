@@ -10,6 +10,12 @@
             {
                 <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Brand" Content="@($"{VariantCount} variáns")" Title="@($"Tanulónként a {VariantCount} változat egyike kerül ki (a pontszám és az idő az itt megadott)")" />
             }
+            @* Képes megoldás tesztenként: csak a képet kérő kérdésnél, alapból a kérdés beállítása (kikapcsolva automatikus pontozás). *@
+            @if (question.Question.RequiresSolutionImage)
+            {
+                <FluentSwitch @bind-Value="question.SolutionImage" Label="Megoldás képpel"
+                              Title="Bekapcsolva a tanuló képen csatolja a megoldását, és te pontozol. Kikapcsolva a kérdés automatikusan pontozódik." />
+            }
             @if (sections.Count > 0)
             {
                 @* Csak mentett (azonosítóval rendelkező) szekció választható: régen a mentetlen szekciók 0 azonosítója

@@ -104,6 +104,11 @@ namespace TeszterLibrary.Model
         /// Publikus kérdés: később a közös kérdésbankban más tanárok is láthatják / átvehetik. Alapértelmezés: privát.
         /// </summary>
         public bool IsPublic { get; set; }
+        /// <summary>
+        /// Megoldás csatolása képpel (számolási feladat): a tanuló képen tölti fel a megoldását, nincs automatikus pontozás.
+        /// Csak alapérték: tesztenként a TestQuestion.SolutionImage dönt.
+        /// </summary>
+        public bool RequiresSolutionImage { get; set; }
 	}
 	public enum QuestionType {All,SC,MC,TF,Open,Seq,Pair,Comp,Komp }
 	/// <summary>A kérdés állapota (a szerver Data.QuestionStatus-ával egyezik).</summary>

@@ -70,6 +70,21 @@
                     {
                         <HintPanel @key="actualq.TestQuestionId" Source="actualq.OpenedHelpers" Total="actualq.HelperCount" RequestNext="RequestHint" />
                     }
+                    @* Képes megoldás: időkorlát nélkül itt, a válasz mellett; időkorlátos tesztben a teszt végén csatolható. *@
+                    @if (actualq.SolutionImage)
+                    {
+                        if (IsTimer)
+                        {
+                            <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false" Class="quiz__solution-note">
+                                Ehhez a feladathoz a megoldásod képét is kéri a tanár: a végeredményt most írd be, a képet a teszt végén csatolhatod.
+                            </FluentMessageBar>
+                        }
+                        else
+                        {
+                            <SolutionImageUpload @key="@($"solution-{actualq.TestQuestionId}")" TestUserId="Id" TestQuestionId="actualq.TestQuestionId"
+                                                 Images="solutionImages" Title="A megoldásod képe (a továbblépés előtt csatold)" />
+                        }
+                    }
                 </EditForm>
             </FluentCard>
 
@@ -104,6 +119,7 @@ else
     string errorMessage = string.Empty;
     int time = 0;
     int total;                                           // a teszt kérdéseinek száma (a haladásjelzőhöz)
+    List<TeszterLibrary.ViewModel.Test.SolutionImageView> solutionImages = new();   // időkorlát nélkül: a már csatolt megoldás-képek
     int Current => questions is null ? 0 : total - questions.Count + 1;
 
     private System.Timers.Timer? _timer;                 // másodpercenként frissíti a kijelzőt és ellenőrzi az időkorlátot
@@ -129,6 +145,11 @@ else
             questions.Shuffle();
         }
         total = questions.Count;
+        if (!IsTimer && questions.Any(q => q.SolutionImage))
+        {
+            // Újratöltés után is látszódjanak a folyamatban lévő próbálkozás már feltöltött képei.
+            solutionImages = (await tuService.GetSolutionImages(Id))?.Images ?? new();
+        }
         actualq = questions.FirstOrDefault();
         if (actualq is null)
         {
@@ -206,6 +227,7 @@ else
             resp.HintsAllowed = actualq.HintsAllowed;
             resp.HelperCount = actualq.HelperCount;
             resp.OpenedHelpers = actualq.OpenedHelpers;
+            resp.SolutionImage = actualq.SolutionImage;   // a képes megoldás jelzése sem jár körbe
             actualq = resp;
             IsChecked = true;
         }

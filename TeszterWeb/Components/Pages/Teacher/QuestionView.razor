@@ -68,7 +68,7 @@
 	{
 		foreach (var q in questions)
 		{
-			data.Questions.Add(new() { Question = q, QuestionId = q.Id, Score = q.Score, Time = q.Time });
+			data.Questions.Add(new() { Question = q, QuestionId = q.Id, Score = q.Score, Time = q.Time, SolutionImage = q.RequiresSolutionImage });
 		}
 		navi.NavigateTo("newtest_w");
 	}

@@ -243,7 +243,7 @@
             newTest.Subject = subj.Name;
         }
         questions.Remove(q);
-        TesztQ.Add(new() { Question = q, QuestionId = q.Id, Score = q.Score, Time = q.Time });
+        TesztQ.Add(new() { Question = q, QuestionId = q.Id, Score = q.Score, Time = q.Time, SolutionImage = q.RequiresSolutionImage });
     }
 
     private async Task DeleteQ(TestQuestion question)
