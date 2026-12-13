@@ -138,9 +138,10 @@ namespace TeszterLibrary.Services
 			return await _service.PostAs<HelperView>(uri);
 		}
 		/// <summary>A tanuló megoldás-képei és (időkorlátos tesztnél) a csatolás határideje.</summary>
-		public async Task<SolutionImageState?> GetSolutionImages(int tUserId)
+		/// <param name="allAttempts">Igaz: minden próbálkozás képe (az eredményoldalnak; a befejezés után már a következő próbálkozás az aktuális).</param>
+		public async Task<SolutionImageState?> GetSolutionImages(int tUserId, bool allAttempts = false)
 		{
-			var response = await _service.Get<SolutionImageState?>($"TUser/SolutionImages/{tUserId}");
+			var response = await _service.Get<SolutionImageState?>($"TUser/SolutionImages/{tUserId}" + (allAttempts ? "?all=true" : string.Empty));
 			if (response is null) ErrorMessage = _service.ErrorMessage;
 			return response;
 		}
