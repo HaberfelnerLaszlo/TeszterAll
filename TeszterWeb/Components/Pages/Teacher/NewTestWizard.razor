@@ -67,6 +67,12 @@
                     </FluentStack>
                     <FluentNumberInput @bind-Value="newTest.ReplaceNumber" Label="Hányszor ismételhető?" Min="1" Max="30" Style="width:80px" />
 
+                    @if (newTest.IsTimer)
+                    {
+                        @* Időkorlátos tesztben a megoldás-képek a teszt végén csatolhatók (csak a képet kérő kérdéseknél). *@
+                        <FluentNumberInput @bind-Value="newTest.SolutionUploadMinutes" Label="Megoldás-képek csatolása a teszt után (perc)" Min="5" Max="240" Style="width:80px" />
+                    }
+
                 </FluentStack>
                 </FluentStack>
                 <FluentValidationSummary />
@@ -514,7 +520,7 @@
             newTest.Subject = subj.Name;
         }
         questions?.Remove(q);
-        TesztQ.Add(new() { Question = q, QuestionId = q.Id, Score = q.Score, Time = q.Time });
+        TesztQ.Add(new() { Question = q, QuestionId = q.Id, Score = q.Score, Time = q.Time, SolutionImage = q.RequiresSolutionImage });
     }
     private async Task DeleteQ(TestQuestion question)
     {

@@ -3,6 +3,7 @@
 @inject TestLoader loader
 @inject NavigationManager navi
 @inject TestUserServices tuService
+@implements IDisposable
 
 @if (noError)
 {
@@ -18,6 +19,30 @@
                     <FluentIcon Value="@(new Icons.Filled.Size24.CheckmarkCircle())" Color="Microsoft.FluentUI.AspNetCore.Components.Color.Success" Class="test-screen__icon" />
                     <FluentText As="TextTag.H1" Size="TextSize.Size700" Weight="TextWeight.Semibold">Nagyszerű!</FluentText>
                     <FluentText Size="TextSize.Size400">Sikerült megoldanod a tesztet.</FluentText>
+                    @if (solutionQuestions.Count > 0)
+                    {
+                        @* Időkorlátos teszt: a végeredmény már rögzült, a megoldás-képek a határidőig csatolhatók. *@
+                        <div class="test-screen__solutions">
+                            <FluentText As="TextTag.H2" Size="TextSize.Size500" Weight="TextWeight.Semibold">Megoldások csatolása</FluentText>
+                            @if (UploadOpen)
+                            {
+                                <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">
+                                    A tanár a megoldásod képét is kéri ezekhez a feladatokhoz. Csatolhatod <strong>@solutionState!.Deadline!.Value.ToString("HH:mm")</strong>-ig (még @MinutesLeft perc).
+                                </FluentMessageBar>
+                            }
+                            else
+                            {
+                                <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">A megoldás-képek csatolásának határideje lejárt.</FluentMessageBar>
+                            }
+                            @foreach (var q in solutionQuestions)
+                            {
+                                <div class="test-screen__solution">
+                                    <div class="test-screen__solution-text">@SafeHtml.Markup(q.QuestionText)</div>
+                                    <SolutionImageUpload TestUserId="Id" TestQuestionId="q.TestQuestionId" Images="solutionState!.Images" Disabled="!UploadOpen" Title="A megoldásod képe" />
+                                </div>
+                            }
+                        </div>
+                    }
                     <div class="test-screen__actions">
                         <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size20.DataBarVertical())" OnClick="ResultView">Eredmény megtekintése</FluentButton>
                         <FluentButton Appearance="ButtonAppearance.Default" OnClick="@(() => navi.NavigateTo("/home"))">Vissza a kezdőlapra</FluentButton>
@@ -69,6 +94,12 @@ else
     bool noError = false, testStart = false, testEnd = false;
     string errorMessage = "A teszt betöltése folyamatban...";
     Test test = new();
+    SolutionImageState? solutionState;
+    List<QuestionView> solutionQuestions = new();
+    System.Threading.Timer? deadlineTimer;      // percenként frissíti a hátralévő időt, a határidőnél lezárja a csatolást
+
+    bool UploadOpen => solutionState?.Deadline is DateTime d && DateTime.Now <= d;
+    int MinutesLeft => solutionState?.Deadline is DateTime d ? Math.Max(0, (int)Math.Ceiling((d - DateTime.Now).TotalMinutes)) : 0;
 
     // A beállításokat (időzítő, ellenőrzés, keverés) az azonosító alapján töltjük be, így frissítés után is megvannak.
     // Régen a GlobalData-ból jöttek: F5 után üres teszt lett, időzítő nélkül.
@@ -84,11 +115,23 @@ else
         testStart = true;
         StateHasChanged();
     }
-    void EndTest(List<QuestionView> questions)
+    async Task EndTest(List<QuestionView> questions)
     {
         testStart = false;
         testEnd = true;
+        if (test.IsTimer) await LoadSolutionUploadsAsync();
     }
+    /// <summary>Időkorlátos teszt végén: a képet kérő, megválaszolt feladatok a csatoláshoz (a határidőt a szerver adja).</summary>
+    async Task LoadSolutionUploadsAsync()
+    {
+        solutionState = await tuService.GetSolutionImages(Id);
+        if (solutionState is null || solutionState.PendingQuestionIds.Count == 0 || solutionState.Deadline is null) return;
+        var answered = await tuService.GetAnsweredQuestions(Id) ?? new();
+        solutionQuestions = answered.Where(q => solutionState.PendingQuestionIds.Contains(q.TestQuestionId))
+            .GroupBy(q => q.TestQuestionId).Select(g => g.Last()).ToList();
+        deadlineTimer = new System.Threading.Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+    }
+    public void Dispose() => deadlineTimer?.Dispose();
     void ResultView()
     {
         navi.NavigateTo($"student/testResult/{Id}");//Eredmények megtekintésére lehet tovább menni.

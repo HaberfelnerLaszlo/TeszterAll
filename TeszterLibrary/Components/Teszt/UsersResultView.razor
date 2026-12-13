@@ -41,6 +41,7 @@
                             <FluentButton Appearance="ButtonAppearance.Outline" OnClick="()=>Ok(answers,qR)">Elfogadva</FluentButton>
                         </FluentStack>
                         <HelperUsageView Result="answers" />
+                        @SolutionImages(answers)
                         <ViewAnswerResult Answers="answers.Answers" QType="qR.Type" Texts="@qR.QText" />
                     </FluentTab>
                 }
@@ -53,6 +54,7 @@
                             <FluentButton Appearance="ButtonAppearance.Outline" OnClick="()=>Change(answers,qR)">Módosítás</FluentButton>
                         </FluentStack>
                         <HelperUsageView Result="answers" />
+                        @SolutionImages(answers)
                         <ViewAnswerResult Answers="answers.Answers" QType="qR.Type" Texts="@qR.QText" />
                     </FluentTab>
                 }
@@ -89,6 +91,24 @@
             }
         }
     }
+    /// <summary>Képes megoldásnál a tanuló csatolt képei (kattintásra nagyban, új lapon).</summary>
+    private RenderFragment SolutionImages(QuestionResult result) => __builder =>
+    {
+        if (!result.SolutionImage) return;
+        <div class="solution-images">
+            <FluentText Weight="TextWeight.Semibold">Csatolt megoldás:</FluentText>
+            @if (result.SolutionImages.Count == 0)
+            {
+                <FluentText Class="solution-images__none">A tanuló nem csatolt képet.</FluentText>
+            }
+            @foreach (var image in result.SolutionImages)
+            {
+                <a href="@image.Url" target="_blank" rel="noopener" title="@($"Feltöltve: {image.UploadedAt:yyyy.MM.dd. HH:mm}")">
+                    <img src="@image.Url" alt="A tanuló megoldása" />
+                </a>
+            }
+        </div>
+    };
     private record ViewResult(string QText, QuestionType Type,int QScore, List<QuestionResult> ViewAnswers, List<int>? NoDecided);
     async Task Change(QuestionResult data,ViewResult viewResult)
     {

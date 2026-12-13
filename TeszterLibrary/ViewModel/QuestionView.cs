@@ -41,6 +41,10 @@ namespace TeszterLibrary.ViewModel
         /// A már megnyitott segítségek (kérdés szintű és részfeladat), sorrendben. A segítség panel ehhez ad hozzá.
         /// </summary>
         public List<HelperView> OpenedHelpers { get; set; } = new();
+        /// <summary>
+        /// A tanuló képen csatolja a megoldását (kézi pontozás).
+        /// </summary>
+        public bool SolutionImage { get; set; }
     }
     /// <summary>
     /// Egy segítség a tanulói és a tanári nézetben.

@@ -42,6 +42,14 @@
         /// A tanulónak kiadott kérdés szövege (variánscsoportnál eltérhet a tesztkérdésétől); üres = a tesztkérdésé.
         /// </summary>
         public string? QuestionText { get; set; }
+        /// <summary>
+        /// A tesztkérdésnél képes megoldás kérve (kézi pontozás).
+        /// </summary>
+        public bool SolutionImage { get; set; }
+        /// <summary>
+        /// A tanuló ehhez a próbálkozáshoz feltöltött megoldás-képei.
+        /// </summary>
+        public List<SolutionImageView> SolutionImages { get; set; } = new();
 
     }
 }

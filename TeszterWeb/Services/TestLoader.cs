@@ -119,6 +119,7 @@ namespace TeszterWeb.Services
             IsPractice = view.IsPractice,
             IsTimer = view.IsTimer,
             ShuffleQuestion = view.ShuffleQuestion,
+            SolutionUploadMinutes = view.SolutionUploadMinutes,
             Subject = view.Subject,
             EndTime = view.EndTime,
         };

@@ -1,0 +1,19 @@
+.solution-images {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacingHorizontalS);
+    margin: var(--spacingVerticalS) 0;
+}
+
+    .solution-images img {
+        width: 120px;
+        height: 120px;
+        object-fit: cover;
+        border-radius: var(--borderRadiusMedium);
+        border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+    }
+
+::deep .solution-images__none {
+    color: var(--colorNeutralForeground3);
+}

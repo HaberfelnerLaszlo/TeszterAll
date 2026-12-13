@@ -17,6 +17,11 @@ namespace TeszterLibrary.Model
         /// A szakasz azonosítója 0 esetén teszt nincs szakaszolva. A 0 az alapéertelmezett érték.
         /// </summary>
         public int SectionId { get; set; } = 0;
+        /// <summary>
+        /// Ebben a tesztben a tanuló képen csatolja a megoldását (kézi pontozás). Tesztbe tételkor a kérdés
+        /// RequiresSolutionImage értékét kapja, a tanár tesztenként átállíthatja.
+        /// </summary>
+        public bool SolutionImage { get; set; }
 
     }
 }

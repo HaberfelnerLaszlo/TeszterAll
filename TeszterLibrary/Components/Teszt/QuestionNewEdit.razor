@@ -90,6 +90,10 @@
                                     <FluentSwitch @bind-Value="@newQuestion.IsPublic" Label="Publikus kérdés" />
                                     <FluentText Size="TextSize.Size200" Class="hint" Block="true">Publikus kérdést később más tanárok is átvehetnek a közös kérdésbankból. Alapértelmezés: privát.</FluentText>
                                 </div>
+                                <div class="field">
+                                    <FluentSwitch @bind-Value="@newQuestion.RequiresSolutionImage" Label="Megoldás csatolása képpel (kézi pontozás)" />
+                                    <FluentText Size="TextSize.Size200" Class="hint" Block="true">Főleg számolási feladatokhoz: a tanuló lefényképezi a megoldását. Ilyenkor nincs automatikus pontozás, te pontozol. A tesztösszeállításkor tesztenként ki- és bekapcsolható. Időkorlátos tesztben a képeket a teszt végén, a megadott ideig lehet csatolni.</FluentText>
+                                </div>
                             </div>
                         }
                     </EditForm>
