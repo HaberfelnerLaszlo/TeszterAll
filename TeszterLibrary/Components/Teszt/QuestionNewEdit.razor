@@ -206,6 +206,9 @@
         // A szülő újrarenderelése is meghívja: csak másik kérdésnél töltünk újra, különben elveszne a szerkesztés.
         if (ReferenceEquals(newQuestion, loadedFrom)) return;
         loadedFrom = newQuestion;
+        // Új kérdésnél a modell évfolyama 0, a mező viszont (min=1 miatt) 1-et mutat: mentéskor a szerver 0-t kapna és 400-zal elutasítaná.
+        newQuestion.MinGrade = Math.Clamp(newQuestion.MinGrade, 1, 12);
+        newQuestion.MaxGrade = Math.Clamp(newQuestion.MaxGrade, newQuestion.MinGrade, 12);
         helpers = (newQuestion.Helpers ?? new()).ToList();
         if (newQuestion.Answers is null || newQuestion.Answers.Count == 0)
         {
