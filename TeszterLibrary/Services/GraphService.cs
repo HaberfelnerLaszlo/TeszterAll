@@ -54,7 +54,12 @@ namespace TeszterLibrary.Services
 			List<EducationClass> Groups = new();
 			try
 			{
-				if (UserId != null&& client is not null)
+				if (string.IsNullOrEmpty(UserId))
+				{
+					ErrorMessage = "Hiányzó felhasználó-azonosító a csoportok lekérdezésénél.";
+					return null;
+				}
+				if (client is not null)
 				{
 					var response = await client.Education.Users[UserId].Classes.GetAsync();
 					if (response == null)
@@ -65,9 +70,11 @@ namespace TeszterLibrary.Services
 				}
 				return Groups;
 			}
-			catch (ServiceException ex)
+			catch (Exception ex) when (ex is ServiceException or Microsoft.Kiota.Abstractions.ApiException)
 			{
-                ErrorMessage = $"Error getting signed-in user: {ex.Message}";
+				// A Graph v5 az OData-hibákat ODataError-ként (ApiException) dobja, nem ServiceException-ként:
+				// el nem kapva az egész Blazor-kapcsolatot összeomlasztotta.
+                ErrorMessage = $"Error getting classes: {ex.Message}";
                 Console.WriteLine(ErrorMessage);
 				return null;
 			}
