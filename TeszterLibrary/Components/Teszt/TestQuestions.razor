@@ -1,7 +1,7 @@
 ﻿@inject IDialogService DialogService
 @inject QuestionServices QuestionService
 @inject IToastService ToastService
-<FluentDataGrid Id="questiongrid" Items=@FilteredItems?.AsQueryable() Pagination="pagination" GridTemplateColumns="1fr 0.8fr 2.2fr 0.2fr 0.6fr 0.6fr 1.2fr" TGridItem=QuestionListView ResizableColumns=true>
+<FluentDataGrid Id="questiongrid" Items=@FilteredItems?.AsQueryable() Pagination="pagination" GridTemplateColumns="1fr 0.8fr 2.2fr 56px 0.6fr 0.6fr 1.2fr" TGridItem=QuestionListView ResizableColumns=true>
     <TemplateColumn Title="Tantárgy" Sortable="true" Align=DataGridCellAlignment.Center>
         <ColumnOptions>
             <div class="search-box">
@@ -19,7 +19,8 @@
             </div>
         </ColumnOptions>
         <ChildContent>
-            @context.Title
+            @* A leírás tooltipként a témakör fölött (üres leírásnál nincs tooltip). *@
+            <span title="@(string.IsNullOrWhiteSpace(context.Description) ? null : context.Description)">@context.Title</span>
         </ChildContent>
     </TemplateColumn>
     <TemplateColumn Title="Kérdés" Align="DataGridCellAlignment.Start" Sortable="true">
@@ -61,44 +62,48 @@
                         }
                     </span>
                 }
-                <span class="q-text">@SafeHtml.Markup(context.Text)</span>
+                @* A listában nincs ábra (széthúzná a sort): jelző mutatja, hogy van; a Betekintés teljes. *@
+                @if (HasImage(context.Text))
+                {
+                    <span class="q-image" title="A kérdés ábrát tartalmaz">🖼</span>
+                }
+                <span class="q-text">@SafeHtml.Markup(WithoutImages(context.Text))</span>
             </div>
         </ChildContent>
     </TemplateColumn>
-    <TemplateColumn Sortable="true" Align="DataGridCellAlignment.Center">
-        @switch (context.QType)
-        {
-            case QuestionType.SC:
-                @((MarkupString)"\U0001F518")
-                break;
-            case QuestionType.MC:
-                @((MarkupString)"\U00002705")
-                break;
-            case QuestionType.Comp:
-                <img src="_content/TeszterLibrary/kieg.svg" data-toggle="tooltip"
-                     data-placement="top" title="Kiegészítendő kérdés" height=16 width=16 />
-                break;
-            case QuestionType.TF:
-                @((MarkupString)"\U000023F3")
-                break;
-            case QuestionType.Open:
-                @((MarkupString)"\U0001F4DD")
-                break;
-            case QuestionType.Seq:
-                <img src=_content/TeszterLibrary/rendez.svg height=16 width=16
-                     data-toggle="tooltip" data-placement="top" title="Sorbarendező kérdés" />
-                break;
-            case QuestionType.Pair:
-                <img src=_content/TeszterLibrary/Pair.svg height=16 width=16 data-toggle ="tooltip"
-                     data-placement="top" title="Párosító kérdés" />
-                break;
-            case QuestionType.Komp:
-                <img src=_content/TeszterLibrary/komp.svg height=16 width=16 data-toggle="tooltip"
-                     data-placement="top" title="Komplex kérdés" />
-                break;
-            default:
-                break;
-        }
+    @* Csak ikon: keskeny, nem rendezhető; minden típusnál tooltip a típus nevével. *@
+    <TemplateColumn Title="Típus" Sortable="false" Align="DataGridCellAlignment.Center">
+        <span class="q-type" title="@TypeName(context.QType)" aria-label="@TypeName(context.QType)">
+            @switch (context.QType)
+            {
+                case QuestionType.SC:
+                    @("\U0001F518")
+                    break;
+                case QuestionType.MC:
+                    @("\U00002705")
+                    break;
+                case QuestionType.TF:
+                    @("\U00002696\U0000FE0F")
+                    break;
+                case QuestionType.Open:
+                    @("\U0001F4DD")
+                    break;
+                case QuestionType.Comp:
+                    <img src="_content/TeszterLibrary/kieg.svg" alt="" height=16 width=16 />
+                    break;
+                case QuestionType.Seq:
+                    <img src="_content/TeszterLibrary/rendez.svg" alt="" height=16 width=16 />
+                    break;
+                case QuestionType.Pair:
+                    <img src="_content/TeszterLibrary/Pair.svg" alt="" height=16 width=16 />
+                    break;
+                case QuestionType.Komp:
+                    <img src="_content/TeszterLibrary/komp.svg" alt="" height=16 width=16 />
+                    break;
+                default:
+                    break;
+            }
+        </span>
     </TemplateColumn>
     <PropertyColumn Title="Pontszám" Property="@(c => c!.Score +" p")" Sortable="false" Align=DataGridCellAlignment.Center />
     <PropertyColumn Title="Időtartam" Property="@(c => c!.Time.ToTime())" Sortable="false" Align=DataGridCellAlignment.Center />
@@ -294,6 +299,23 @@
         ToastService.ShowSuccess("A kérdés kikerült a variánscsoportból: önálló kérdésként látszik a listában.");
         return true;
     }
+    private static readonly System.Text.RegularExpressions.Regex ImgTag = new(@"<img\b[^>]*>", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    private static bool HasImage(string? html) => !string.IsNullOrEmpty(html) && ImgTag.IsMatch(html);
+    private static string WithoutImages(string? html) => string.IsNullOrEmpty(html) ? string.Empty : ImgTag.Replace(html, string.Empty);
+
+    /// <summary>A kérdéstípus neve a típusikon tooltipjéhez.</summary>
+    public static string TypeName(QuestionType type) => type switch
+    {
+        QuestionType.SC => "Felelet választás",
+        QuestionType.MC => "Több válaszos",
+        QuestionType.TF => "Igaz–hamis",
+        QuestionType.Open => "Nyílt végű",
+        QuestionType.Seq => "Sorbarendezés",
+        QuestionType.Pair => "Párosítás",
+        QuestionType.Comp => "Kiegészítendő",
+        QuestionType.Komp => "Komplex feladat",
+        _ => string.Empty,
+    };
     private static int PendingHelpers(Question q) => (q.Helpers ?? new()).Count(h => h.IsDraft);
 
     /// <summary>A segítség-javaslatok jóváhagyása: a lista helyben frissül.</summary>

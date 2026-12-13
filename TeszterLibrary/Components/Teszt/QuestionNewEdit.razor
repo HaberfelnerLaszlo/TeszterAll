@@ -58,6 +58,10 @@
                                     <FluentTextInput Id="subtitle" @bind-Value="@newQuestion.Subtitle" Label="Kérdés alcím" Width="100%" />
                                 </div>
                                 <div class="field">
+                                    <FluentTextArea Id="description" @bind-Value="@newQuestion.Description" Label="Leírás / megjegyzés a kérdéshez" Rows="2" Style="width:100%" />
+                                    <FluentText Size="TextSize.Size200" Class="hint">A kérdésbankban a témakör fölé víve a kurzort látszik, és a keresés is benne keres.</FluentText>
+                                </div>
+                                <div class="field">
                                     <FluentTextArea Id="qText" @bind-Value="@newQuestion.Text" Style="width:100%" />
                                     <TeszterLibrary.Components.RichTextEditorWithImage @ref="textEditor" Context="@newQuestion.Text" />
                                     <div hidden="@(newQuestion.QType!=QuestionType.Comp)">
@@ -216,6 +220,12 @@
                 // szúrt be (vagy törölte a régieket), és a helyes válasz / pont is elveszett.
                 newAnswers.Add(new Answer() { Id = item.Id, QuestionId = item.QuestionId, Right = item.Right, Sequence = item.Sequence, Text = item.Text, RightAnswer = item.RightAnswer, Score = item.Score });
             }
+            if (newQuestion.QType == QuestionType.Open)
+            {
+                // Az AI-piszkozatok (MCP) a nyílt kérdés elvárt válaszát a RightAnswer-be teszik, a Text üres maradhat.
+                // A szerkesztő a Text-et mutatja: üresen maradva a mentést a szerver 400-zal utasította el.
+                foreach (var a in newAnswers.Where(a => string.IsNullOrWhiteSpace(a.Text))) a.Text = a.RightAnswer ?? string.Empty;
+            }
             if (newQuestion.QType == QuestionType.Pair)
             {
                 // Párosításnál a pár első tagja Right = true, a második false. A régebben hibásan mentett
@@ -334,7 +344,7 @@
                         {
                             i++;
                         }
-                        if (item.Text == null)
+                        if (string.IsNullOrWhiteSpace(item.Text))
                         {
                             errorMessage = errorMessage + "A " + item.Sequence.ToString() + " válasz nem lehet üres! ";
                         }
@@ -353,7 +363,7 @@
                         {
                             i++;
                         }
-                        if (item.Text == null)
+                        if (string.IsNullOrWhiteSpace(item.Text))
                         {
                             errorMessage = errorMessage + "A " + item.Sequence.ToString() + " válasz nem lehet üres! ";
                         }
@@ -364,29 +374,19 @@
                     }
                     break;
                 }
-            case QuestionType.TF:
-                break;
-            case QuestionType.Open:
-                foreach (var item in newAnswers)
-                {
-                    if (item.Text == null)
-                    {
-                        errorMessage = errorMessage + "A " + item.Sequence.ToString() + " válasz nem lehet üres! ";
-                    }
-                }
-                break;
-            case QuestionType.Seq:
-                foreach (var item in newAnswers)
-                {
-                    if (item.Text == null)
-                    {
-                        errorMessage = errorMessage + "A " + item.Sequence.ToString() + " válasz nem lehet üres! ";
-                    }
-                }
-                break;
             case QuestionType.Pair:
+                // Párosításnál a pár mindkét tagja kötelező (a szerver üres szöveggel 400-at ad).
+                foreach (var pair in newAnswers.GroupBy(a => a.Sequence).Where(p => p.Any(a => string.IsNullOrWhiteSpace(a.Text))))
+                {
+                    errorMessage = errorMessage + "A " + pair.Key + ". pár mindkét eleme kötelező! ";
+                }
                 break;
             default:
+                // Igaz–hamis, nyílt, sorbarendezés, kiegészítés: minden válaszszöveg kötelező (a szerver üres szöveggel 400-at ad).
+                foreach (var item in newAnswers.Where(a => string.IsNullOrWhiteSpace(a.Text)))
+                {
+                    errorMessage = errorMessage + "A " + item.Sequence.ToString() + " válasz nem lehet üres! ";
+                }
                 break;
         }
         return errorMessage;

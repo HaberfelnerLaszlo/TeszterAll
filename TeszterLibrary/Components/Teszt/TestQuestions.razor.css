@@ -24,3 +24,16 @@
     display: inline;
     margin: 0;
 }
+
+.q-image {
+    flex-shrink: 0;
+}
+
+/* A típus oszlop: ikon középen, a tooltip az egész cellán. */
+.q-type {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    cursor: default;
+}

@@ -44,7 +44,7 @@
 				<option value="All" selected>Kérdéstípus...</option>
 				<option value="SC">@((MarkupString)"\U0001F518") Felelet választás</option>
 				<option value="MC">@((MarkupString)"\U00002705") Több válaszos</option>
-				<option value="TF">@((MarkupString)"\U000023F3") Igaz-Hamis</option>
+				<option value="TF">@((MarkupString)"\U00002696\U0000FE0F") Igaz-Hamis</option>
 				<option value="Open">@((MarkupString)"\U0001F4DD") Nyílt végű</option>
 				<option value="Seq">Sorbarendezés</option>
 				<option value="Pair">Párosítás</option>
@@ -62,17 +62,11 @@
 			</InputSelect>
 			</label>
 			<div class="d-inline">
-			<label>Évfolyam @filter.MinGrade-től @filter.MaxGrade-ig
-            @*<FluentSlider Label="Select a temperature" Orientation="@orientation" Min="0" Max="100" Step="10" @bind-Value=value>
-        <FluentSliderLabel Position="0">0&#8451;</FluentSliderLabel>
-        <FluentSliderLabel Position="10">10&#8451;</FluentSliderLabel>
-        <FluentSliderLabel Position="90">90&#8451;</FluentSliderLabel>
-        <FluentSliderLabel Position="100">100&#8451;</FluentSliderLabel>
-    </FluentSlider> 
-				<FluentSlider Min="1" Max="12" Step="1" ValueChanged="@((int v)=>GradeChanged(v,true))" ValueExpression="@(()=>filter.MinGrade)">
-				</FluentSlider>*@
-			<FluentSlider TValue="int" Min="1" Max="12" Step="1" @bind-Value="filter.MaxGrade" @bind-Value:after="@(() => GradeChanged(filter.MaxGrade, false))" />
-		</label>
+			@* Évfolyam tól–ig: a csere (tól > ig) a GradeChanged-ben. Régen csak az „ig” volt állítható. *@
+			<FluentNumberInput TValue="int" Min="1" Max="12" Label="Évfolyamtól" Width="100px"
+							   Value="filter.MinGrade" ValueChanged="@((int v) => GradeChanged(Math.Clamp(v, 1, 12), true))" />
+			<FluentNumberInput TValue="int" Min="1" Max="12" Label="Évfolyamig" Width="100px"
+							   Value="filter.MaxGrade" ValueChanged="@((int v) => GradeChanged(Math.Clamp(v, 1, 12), false))" />
 	</div>
 	<div id="Search" class="d-inline">
 		<input value=@filter.SearchText @onchange="@((e)=>SearchChanged(e.Value?.ToString()??string.Empty))" placeholder="Keresés a szövegben..." />
@@ -134,9 +128,10 @@
 		result = result.Where(q => MatchesState(q, filter.State));
 		if (filter.SearchText.Length > 0)
 		{
-			// A szövegben, a HTML-jelölések (és a beágyazott képek adatai) nélkül.
+			// A szövegben, a HTML-jelölések (és a beágyazott képek adatai) nélkül, valamint a leírásban.
 			result = result.Where(q => q.Title.Contains(filter.SearchText, StringComparison.CurrentCultureIgnoreCase)
-				|| PlainText(q.Text).Contains(filter.SearchText, StringComparison.CurrentCultureIgnoreCase));
+				|| PlainText(q.Text).Contains(filter.SearchText, StringComparison.CurrentCultureIgnoreCase)
+				|| PlainText(q.Description).Contains(filter.SearchText, StringComparison.CurrentCultureIgnoreCase));
 		}
 		Questions = result.ToList();
 		await QuestionsChanged.InvokeAsync(Questions);
