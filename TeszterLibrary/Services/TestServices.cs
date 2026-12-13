@@ -128,6 +128,8 @@ namespace TeszterLibrary.Services
             try
             {
                 var t = await _service.Put<Test>($"Test/{test.Id}",test);
+                // Régen a szerver hibaüzenete elveszett ("Mentés nem sikerült! Hiba:" üresen).
+                ErrorMessage = t is null ? _service.ErrorMessage : string.Empty;
                 return t;
             }
             catch (Exception e)
