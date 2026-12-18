@@ -26,21 +26,22 @@
                     @if (member.HasLesson)
                     {
                         <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Success" IconStart="@(new Icons.Regular.Size16.Checkmark())" Content="@member.DisplayName" Title="Van feladatsora" />
-                        <FluentButton Id="myPopover" OnClick="()=>ViewLesson(member.Id)">  <FluentIcon Value="@(new Icons.Color.Size28.SearchSparkle())" /></FluentButton>
-                        <FluentPopover Style="width: 300px;" AnchorId="myPopover" @bind-Opened="visible">
-                            <FluentText Weight="TextWeight.Semibold" Block="true">A feladatok listája: </FluentText>
-                            
-                                <FluentListbox Items="ViewLessons" TOption="Lesson" TValue="Lesson" OptionText="@(l => l?.TaskList.Description ?? string.Empty)" />
-                            
-                            <FluentText Block="true">@ViewLessons.Count darab feladat</FluentText>
+                        <FluentButton Id="@PopoverAnchorId(member.Id)" Appearance="ButtonAppearance.Subtle" Title="Feladatsor megtekintése" aria-label="@($"{member.DisplayName} feladatsora")"
+                                      OnClick="()=>ViewLesson(member.Id)" IconStart="@(new Icons.Color.Size20.SearchSparkle())" />
+                        @* Tanulónként egyedi horgony; csak a megnyomott tanulóé nyílik ki (a popovernek nyitás előtt léteznie kell). *@
+                        <FluentPopover Style="width: 300px;" AnchorId="@PopoverAnchorId(member.Id)"
+                                       Opened="@(visible && PopoverStudentId == member.Id)" OpenedChanged="@(o => { if (!o && PopoverStudentId == member.Id) visible = false; })">
+                            @if (PopoverStudentId == member.Id)
+                            {
+                                <FluentText Weight="TextWeight.Semibold" Block="true">@member.DisplayName feladatai:</FluentText>
+                                <FluentListbox Items="ViewLessons" TOption="Lesson" TValue="Lesson" OptionText="@(l => l?.TaskList?.Description ?? string.Empty)" />
+                                <FluentText Block="true">@ViewLessons.Count darab feladat</FluentText>
+                            }
                         </FluentPopover>
-                        @*<FluentOverlay Visible="visible"
-                                           >
-                            </FluentOverlay>*@
                     }
                     else
                     {
-                        <FluentBadge Appearance="BadgeAppearance.Outline" Color="BadgeColor.Subtle" IconStart="@(new Icons.Regular.Size16.Dismiss())" Content="@member.DisplayName" Title="Nincs feladatsora" />
+                        <FluentBadge Appearance="BadgeAppearance.Outline" Color="BadgeColor.Informative" IconStart="@(new Icons.Regular.Size16.Dismiss())" Content="@member.DisplayName" Title="Nincs feladatsora" />
                     }
                     <FluentButton Appearance="ButtonAppearance.Subtle" Title="Leckesorok (lezárás, új lánc)" aria-label="@($"{member.DisplayName} leckesorai")"
                                   OnClick="@(() => ShowChains(member))" IconStart="@(new Icons.Regular.Size16.History())" />
@@ -80,7 +81,7 @@
 }
 @if (IsCompletMember)
 {
-    <TaskToLesson TaskList="TaskLists" SaveLesson="Saved" Name="@StudentName" StudentId="@StudentId" Lessons="@Lessons">
+    <TaskToLesson TaskList="TaskLists" SaveLesson="Saved" Name="@LessonOwnerName" StudentId="@StudentId" Lessons="@Lessons">
     </TaskToLesson>
 }
 else if (TestMembers.Any())
@@ -104,6 +105,8 @@ else if (TestMembers.Any())
     private bool GroupReset, GroupBusy;
     /// <summary>A kiválasztott csoport (a kiadással a lánchoz kerül; a szintpont ezzel megy a feladatapi-ra).</summary>
     private Guid? SelectedClassId => SelectGroupId.ToGuidOrNull();
+    /// <summary>Kinek a feladatlistáját szerkesztjük: közös feladatsornál az összes kiválasztott tanulóé.</summary>
+    private string LessonOwnerName => AllTestMember && TestMembers.Count > 1 ? $"Mind a {TestMembers.Count} tanuló" : StudentName;
 
     private void ShowChains(Student member) => ChainStudent = member;
 
@@ -222,15 +225,25 @@ else if (TestMembers.Any())
             return;
         }
     }
+    /// <summary>Melyik tanuló feladatsor-előnézete van nyitva (a nagyító gombja a horgony).</summary>
+    private Guid? PopoverStudentId;
+    private static string PopoverAnchorId(Guid studentId) => $"lessons-{studentId:N}";
+
     private async Task ViewLesson(Guid id)
     {
-        ViewLessons = await mService.GetLessons(id);
+        visible = false;
+        ViewLessons = await mService.GetLessons(id) ?? new();
         if (ViewLessons.Count > 0)
         {
             ViewLessons.ForEach(l => l.TaskList = TaskLists.FirstOrDefault(t => t.Id == l.TaskId));
+            PopoverStudentId = id;
             visible = true;
         }
-
+        else
+        {
+            PopoverStudentId = null;
+            ToastService.ShowInfo("A tanulónak nincs feladata.");
+        }
     }
     private void All()
     {

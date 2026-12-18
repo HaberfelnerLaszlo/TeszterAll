@@ -1,5 +1,8 @@
 ﻿@using TeszterLibrary.Model;
 @using TeszterLibrary.Components;
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 @inject IDialogService dialogService
 @inject IToastService toastService
 @if (lessons.Count > 0)
@@ -44,10 +47,10 @@ else
                 <FluentListbox TOption="ListTask" TValue="ListTask" OptionText="t => t.Description" Items="completLessons" />
             </FluentAccordionItem>
             }
-            <FluentAccordionItem Header="A feladatok sorrendje a teljesítettek után, 1-től kezdődik.">
+            <FluentAccordionItem Expanded="true" Header="A feladatok sorrendje a teljesítettek után, 1-től kezdődik.">
                 <FluentText Block="true">A feladatok sorrendjét a feladatlistában lehet változtatni, a feladatok áthúzásával.</FluentText>
                 <FluentText Block="true">A sorrend mentéséhez kattintson a "Mentés" gombra.</FluentText>
-        <FluentSortableList Id="sharedTask2" Group="sharedTaskLists" OnUpdate="@SortList2" OnRemove="@List2Remove" Items="@lessons" Context="lesson" Drop="IsLessonSave">
+        <FluentSortableList Id="sharedTask2" Group="sharedTaskLists" OnUpdate="@SortList2" OnRemove="@List2Remove" Items="@lessons" Context="lesson" Drop="IsLessonSave" Style="max-height:400px; overflow-y:auto;">
             <ItemTemplate>@lesson.Description</ItemTemplate>
         </FluentSortableList>
             </FluentAccordionItem>
@@ -71,8 +74,13 @@ else
     private List<string> topics = new();
     private bool tipp = false, default_Sablon = false;
     private string selectedTopic = string.Empty;
+    private const string ScrollModulePath = "./_content/TeszterLibrary/JS/scrollToEnd.js";
+    private IJSObjectReference? scrollModule;
+    /// <summary>Új tanuló / új leckék érkeztek: render után a tanuló feladatlistája a végére görgetődik.</summary>
+    private bool scrollToEnd;
     protected override void OnParametersSet()
     {
+        scrollToEnd = true;
         lessons.Clear();
         completLessons.Clear();
         if (!listTasks.Any())
@@ -102,6 +110,23 @@ else
                 }
             }
         }
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!scrollToEnd) return;
+        scrollToEnd = false;
+        try
+        {
+            scrollModule ??= await JS.InvokeAsync<IJSObjectReference>("import", ScrollModulePath);
+            await scrollModule.InvokeVoidAsync("scrollToEnd", "sharedTask2");
+        }
+        catch (JSDisconnectedException) { }
+    }
+    public async ValueTask DisposeAsync()
+    {
+        if (scrollModule is null) return;
+        try { await scrollModule.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
     }
     private bool AcceptTask(ListTask task)
     {
