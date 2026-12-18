@@ -353,3 +353,9 @@ body {
     align-items: flex-end;
     gap: var(--spacingHorizontalM);
 }
+
+/* Badge ikonja a badge betűszínét kövesse (a Fluent alapból fehérre festi, ami a világos Tint/Outline badge-en láthatatlan). */
+fluent-badge > svg[slot="start"],
+fluent-badge > svg[slot="end"] {
+    fill: currentColor !important;
+}
