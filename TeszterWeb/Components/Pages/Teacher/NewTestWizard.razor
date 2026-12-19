@@ -18,7 +18,7 @@
 @inject GraphService gService
 @inject IDialogService dialogService
 @inject IToastService toastService
-@inject NavigationManager navi
+@inject TestPublishService publisher
 
 <FluentWizard StepperPosition="StepperPosition.Top"
               StepSequence="@WizardStepSequence.Linear"
@@ -88,18 +88,31 @@
                         {
                             foreach (var tq in TesztQ)
                             {
-                                <QAView @key="tq" question="tq" Delete="DeleteQ" sections="@(newTest.HasSection ? sections : NoSections)" VariantCount="@VariantGroups.Count(tq.Question, allQuestions)" />
+                                <QAView @key="tq" question="tq" Delete="DeleteQ" sections="@(newTest.HasSection ? sections : NoSections)" VariantCount="@VariantGroups.Count(tq.Question, allQuestions)" Variants="@VariantGroups.Members(tq.Question, allQuestions)" />
                             }
                         }
                     </FluentGridItem>
                     <FluentGridItem Xs="12" Sm="5" Style="overflow-y:auto;height:80vh">
+                        @* Ugyanaz a szűrő, mint a kérdésbankban (tantárgy, témakör, típus, állapot, évfolyam, szöveg). *@
+                        <FluentAccordion>
+                            <FluentAccordionItem Header="@($"Szűrő ({Selectable.Count()} választható)")" Expanded="true">
+                                <QuestionFilter @bind-Questions="filtered" Subject="@filterSubject" />
+                            </FluentAccordionItem>
+                        </FluentAccordion>
                         <FluentStack Orientation="Microsoft.FluentUI.AspNetCore.Components.Orientation.Vertical" VerticalGap="5">
                             @* Egy feladat csak egyszer lehet a tesztben: a variánscsoport többi tagja sem választható. *@
                             @* A változatok nem önálló elemek: a főkérdés képviseli a feladatot (a Betekintésben válthatók). *@
-                            @foreach (var question in (questions ?? new()).Where(q => IsRepresentative(q) && !VariantGroups.IsInTest(q, TesztQ)))
+                            @foreach (var question in Selectable)
                             {
                                 <div style="position:relative;width:100%">
                                     <Qview question="question"></Qview>
+                                    @if (VariantGroups.Count(question, allQuestions) is var vc && vc > 1)
+                                    {
+                                        @* Csak a főkérdés látszik; a változatok a Betekintésben, ahol egy rögzíthető is. *@
+                                        <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Brand" Content="@($"{vc} változat")"
+                                                     Title="A „Teszthez add” tanulónként véletlen változatot ad; a Betekintésben egy változat rögzíthető."
+                                                     Style="position:absolute; top:105px; right:5px;" />
+                                    }
                                     <FluentButton Title="Teszthez add"
                                                   OnClick="@(() => AddQuestion(question))"
                                                   Style="position:absolute; top:70px; right:5px;"
@@ -174,7 +187,12 @@
                 <SourceContent>@list.DisplayName</SourceContent>
                 <TargetContent>@list.DisplayName</TargetContent>
             </DragDropToList>
-            <FluentSwitch Value="AssigmentCreated" Label="Teams feladat létrehozása" />
+            <FluentSwitch @bind-Value="AssigmentCreated" Label="Teams feladat létrehozása" Disabled="@string.IsNullOrEmpty(SelectGroupId)" />
+            <FluentText Block="true">
+                @(TestMembers.Count == 0
+                    ? "Nincs tesztíró kiválasztva: befejezéskor a teszt a piszkozatok közé kerül, később onnan teheted közzé."
+                    : $"Befejezéskor a teszt közzétételre kerül {TestMembers.Count} tanulónak.")
+            </FluentText>
 
         </FluentWizardStep>
         <FluentWizardStep Label="Összegzés" DeferredLoading="true">
@@ -185,7 +203,8 @@
             <FluentText Block="true">Összes pont: @newTest.Summa pont</FluentText>
             <FluentText Block="true">Időtartam: @newTest.Time.ToTime()</FluentText>
             <FluentText Block="true">Kérdések száma: @(newTest.TestQuestions is null ?  0 : newTest.TestQuestions.Count) db</FluentText>
-            <FluentText Block="true">Tesztírók száma: @(newTest.TestUsers is null ? 0 : newTest.TestUsers.Count) fő</FluentText>
+            <FluentText Block="true">Tesztírók száma: @TestMembers.Count fő</FluentText>
+            <FluentText Block="true">@(TestMembers.Count == 0 ? "Befejezéskor piszkozatként mentődik." : "Befejezéskor közzétételre kerül.")</FluentText>
         </FluentWizardStep>
     </Steps>
 </FluentWizard>
@@ -206,6 +225,13 @@
     private List<Question>? questions = new();
     private Question detailQuestion = new();
     private List<Question> allQuestions = new();
+    // A szűrő (QuestionFilter) eredménye a teljes kérdéslistából; a tesztben lévők a Selectable-ben esnek ki.
+    private List<Question> filtered = new();
+    private string filterSubject = string.Empty;   // a teszt tantárgya, ha van ilyen kérdés: a szűrő ezzel indul
+
+    /// <summary>A választható kérdések: a szűrt lista feladatonként egy képviselője, ami még nincs a tesztben.</summary>
+    private IEnumerable<Question> Selectable
+        => filtered.Where(q => IsRepresentative(q) && !VariantGroups.IsInTest(q, TesztQ));
     private List<Subject?>? subjects = new();
     // A teszt szekciói. Mentett tesztnél a szerverrel szinkronban (SyncSectionsAsync); a kérdések a szekció
     // azonosítójával hivatkoznak rájuk, ezért kérdést csak mentett (Id > 0) szekcióhoz lehet rendelni.
@@ -250,6 +276,7 @@
             else
             {
                 allQuestions = questions.ToList();
+                filtered = allQuestions;
             }
             if (questions is not null && Id > 0)
             {
@@ -321,11 +348,17 @@
         {
             newTest = editedTest;
             TesztQ = data.Questions;
+            // A dátumválasztók a betöltött teszt idejét mutassák (régen az alapértéket, pl. másolatnál is); múltbeli kezdés helyett most.
+            start = newTest.StartTime < DateTime.Now ? DateTime.Now : newTest.StartTime;
+            end = newTest.EndTime <= start ? start.Value.AddDays(1) : newTest.EndTime;
+            newTest.StartTime = start.Value;
+            newTest.EndTime = end.Value;
             if (newTest.TestUsers is not null && newTest.TestUsers.Count > 0)
             {
-                TestMembers = newTest.TestUsers.Select(tu => new EducationUser { Id = tu.UserId.ToString() }).ToList();
+                TestMembers = newTest.TestUsers.Select(tu => new EducationUser { Id = tu.UserId.ToString(), PrimaryRole = EducationUserRole.Student }).ToList();
             }
         }
+        if (!string.IsNullOrEmpty(newTest.Subject)) subjectChange(new Subject { Name = newTest.Subject });
     }
     private async Task LoadSectionsAsync()
     {
@@ -487,6 +520,7 @@
             options.Header.CloseAction.Visible = true;
             options.Parameters.Add("Content", data);
             options.Parameters.Add(nameof(QADialog.Variants), VariantGroups.Members(q, allQuestions));
+            options.Parameters.Add(nameof(QADialog.OnAddVariant), (Func<Question, Task>)(v => { AddQuestion(v, fixedVariant: true); StateHasChanged(); return Task.CompletedTask; }));
         });
 
         if (!result.Cancelled && result.Value != null)
@@ -494,12 +528,19 @@
             q = (Question)result.Value;
         }
     }
+    /// <summary>A teszt tantárgya a szűrő kezdő tantárgya lesz (ha van ilyen kérdés); a szűrőben átállítható.</summary>
     private void subjectChange(Subject subject)
     {
-        questions = allQuestions.Where(q => q.Subject == subject.Name).ToList();
+        filterSubject = allQuestions.Any(q => q.Subject == subject.Name) ? subject.Name ?? string.Empty : string.Empty;
     }
-    private void AddQuestion(Question q)
+    /// <param name="fixedVariant">true: a QADialogban kiválasztott változat rögzítve (mindenki ezt kapja); false: tanulónként véletlen.</param>
+    private void AddQuestion(Question q, bool fixedVariant = false)
     {
+        if (VariantGroups.IsInTest(q, TesztQ))
+        {
+            toastService.ShowWarning("Ez a feladat (vagy egy változata) már a tesztben van.");
+            return;
+        }
         if (newTest == null)
         {
             toastService.ShowError("Hiba a tesztnél nem tölthető be!");
@@ -520,7 +561,7 @@
             newTest.Subject = subj.Name;
         }
         questions?.Remove(q);
-        TesztQ.Add(new() { Question = q, QuestionId = q.Id, Score = q.Score, Time = q.Time, SolutionImage = q.RequiresSolutionImage });
+        TesztQ.Add(new() { Question = q, QuestionId = q.Id, Score = q.Score, Time = q.Time, SolutionImage = q.RequiresSolutionImage, FixedVariant = fixedVariant && q.VariantGroupId is not null });
     }
     private async Task DeleteQ(TestQuestion question)
     {
@@ -575,22 +616,51 @@
         toastService.ShowInfo($"Go to step {e.TargetLabel} (#{e.TargetIndex})");
     }
 
+    /// <summary>
+    /// Befejezés: kiválasztott tesztírókkal közzététel (TestPublishService, ugyanaz, mint a piszkozatból indított
+    /// közzététel), nélkülük mentés piszkozatként. Régen mindig csak a teszt mezői mentődtek (IsPublished = false,
+    /// tesztírók nélkül), így a „közzétett” teszt a piszkozatok közé került.
+    /// </summary>
     async Task OnFinishedAsync()
     {
-        if (newTest.HasSection && !await SyncSectionsAsync())
+        if (newTest.Id == 0)
         {
-            toastService.ShowWarning("A szekciók mentése nem sikerült teljesen, ellenőrizd a beállításokat.");
-        }
-        RecalculateTotals();
-        var updated = await tService.UpdateTestAsync(newTest);
-        if (updated is null)
-        {
-            toastService.ShowWarning($"Teszt frissítése sikertelen, hiba: {tService.ErrorMessage}");
+            toastService.ShowError("A teszt még nincs mentve: lépj vissza az első lapra, és mentsd.");
             return;
         }
-        newTest = updated;
-        await dialogService.ShowInfoAsync("Teszt varázsló befejezve.");
-        navi.NavigateTo("/home");
+        _overlayIsVisible = true;
+        try
+        {
+            if (newTest.HasSection && !await SyncSectionsAsync())
+            {
+                toastService.ShowWarning("A szekciók mentése nem sikerült teljesen, ellenőrizd a beállításokat.");
+            }
+            RecalculateTotals();
+            if (TestMembers.Count == 0)
+            {
+                var updated = await tService.UpdateTestAsync(newTest);
+                if (updated is null)
+                {
+                    toastService.ShowWarning($"Teszt frissítése sikertelen, hiba: {tService.ErrorMessage}");
+                    return;
+                }
+                newTest = updated;
+                await dialogService.ShowInfoAsync("Nincs tesztíró kiválasztva, ezért a teszt a piszkozatok közé került. Onnan teheted közzé.");
+                navi.NavigateTo("/draft");
+                return;
+            }
+            var result = await publisher.PublishAsync(newTest, TestMembers, newTest.HasSection ? sections : null,
+                AssigmentCreated && !string.IsNullOrEmpty(SelectGroupId) ? (SelectGroupId, Members.Count == 0) : null);
+            foreach (var w in result.Warnings) toastService.ShowWarning(w);
+            if (!result.Ok) return;
+            newTest = result.Test!;
+            await dialogService.ShowInfoAsync($"A teszt közzétéve {TestMembers.Count} tanulónak.");
+            navi.NavigateTo(newTest.StartTime > DateTime.Now ? "/home" : "/active");
+        }
+        finally
+        {
+            _overlayIsVisible = false;
+        }
     }
 
     async Task OnValidSubmit()
@@ -745,21 +815,21 @@
         }
     }
 
+    /// <summary>
+    /// Csak diák lehet tesztíró. A tesztírók a befejezéskor kerülnek a szerverre (TestPublishService); a teszt
+    /// TestUsers listája a már mentett tesztírókat tartja, hogy a közzététel ne vegye fel őket újra.
+    /// </summary>
     private void HandleDropEnd(List<EducationUser> droppedItems)
     {
         if (droppedItems is null) return;
-        if (newTest.TestUsers is null) { newTest.TestUsers = new(); }
-        else newTest.TestUsers.Clear();
         // Másolaton megyünk végig: régen a bejárás közbeni Remove kivételt dobott, és a nem diák is bekerült.
         foreach (var item in droppedItems.ToList())
         {
-            if (item.PrimaryRole is null || item.PrimaryRole != EducationUserRole.Student || item.Id.ToGuidOrNull() is not Guid studentId)
+            if (item.PrimaryRole is null || item.PrimaryRole != EducationUserRole.Student || item.Id.ToGuidOrNull() is null)
             {
                 toastService.ShowWarning($"A {item.DisplayName} nem diák, ezért nem lehet tesztíró.");
                 droppedItems.Remove(item);
-                continue;
             }
-            newTest.TestUsers.Add(new() { UserId = studentId, TestId = newTest.Id });
         }
     }
 }

@@ -102,8 +102,21 @@ namespace TeszterTests.Components
 			var cut = Render<QAView>(p => p.Add(c => c.question, new TestQuestion { Id = 1, Question = Q("2+2?", Group) }).Add(c => c.VariantCount, 3));
 			var none = Render<QAView>(p => p.Add(c => c.question, new TestQuestion { Id = 2, Question = Q("Egyedül") }));
 
-			Assert.Contains("3 variáns", cut.Markup);
-			Assert.DoesNotContain("variáns", none.Markup);
+			Assert.Contains("3 változat – véletlen", cut.Markup);
+			Assert.DoesNotContain("változat", none.Markup);
+		}
+
+		[Fact]
+		public void A_pinned_test_question_shows_which_variant_everyone_gets()
+		{
+			var head = Q("2+2?", Group);
+			var second = Q("3+3?", Group);
+			var pinned = Render<QAView>(p => p
+				.Add(c => c.question, new TestQuestion { Id = 1, QuestionId = second.Id, Question = second, FixedVariant = true })
+				.Add(c => c.VariantCount, 2)
+				.Add(c => c.Variants, new List<Question> { head, second }));
+
+			Assert.Contains("2. változat – rögzített", pinned.Markup);
 		}
 
 		[Fact]

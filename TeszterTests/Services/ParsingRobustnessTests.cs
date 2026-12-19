@@ -193,6 +193,7 @@ namespace TeszterTests.Services
             Services.AddScoped(_ => FakeAuthorizationHeaderProvider.Create("tok"));
             Services.AddScoped<TestServices>();
             Services.AddScoped<TestQuestionServices>();
+            Services.AddSingleton(TeszterTests.Helpers.ToastRecorder.Create(out _));   // a lap a másolásnál üzen
             Services.AddScoped(_ => new GlobalData { UserId = "nem-guid" });
             // A ClosedTest üres UserId esetén a Graph-ból kéri le a felhasználót; itt az azonosító nem üres,
             // így a GraphService nem hívódik – csak a befecskendezéshez kell (a kérések a stubba mennének).

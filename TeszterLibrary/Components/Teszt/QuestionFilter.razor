@@ -88,6 +88,7 @@
 	private List<Question>? _source;      // a szülőtől kapott teljes lista (élő hivatkozás)
 	private List<Question>? _emitted;     // az utoljára visszaadott szűrt lista (ezt a szülő visszaküldi: nem új forrás)
 	private int _sourceCount = -1;
+	private string _appliedSubject = string.Empty;   // a legutóbb alkalmazott Subject paraméter
 
 	/// <summary>
 	/// Új forráslista (pl. mentés után újratöltött kérdések) vagy változott darabszám: a választólisták újraépülnek, és
@@ -96,6 +97,19 @@
 	/// </summary>
 	protected override async Task OnParametersSetAsync()
 	{
+		// A Subject paraméter csak változáskor állítja a szűrőt (régen minden kirajzolás után újraszűrt, ami kötött
+		// listánál végtelen frissítésbe futott volna), utána a felhasználó szabadon átállíthatja.
+		if ((Subject ?? string.Empty) != _appliedSubject)
+		{
+			_appliedSubject = Subject ?? string.Empty;
+			filter.Subject = _appliedSubject;
+			if (_source is not null)
+			{
+				RebuildOptions();
+				await NewFilter();
+				return;
+			}
+		}
 		if (Questions is null || ReferenceEquals(Questions, _emitted)) return;
 		if (ReferenceEquals(Questions, _source) && Questions.Count == _sourceCount)
 		{
@@ -129,16 +143,6 @@
 		}
 	}
 
-	protected override void OnAfterRender(bool firstRender)
-	{
-		if (Subject!= null && Subject!=string.Empty)
-		{
-			filter.Subject = Subject;
-			NewFilter().GetAwaiter();
-		}
-
-		base.OnAfterRender(firstRender);
-	}
 	private async Task NewFilter()
 	{
 		IEnumerable<Question> result = allQuestions;

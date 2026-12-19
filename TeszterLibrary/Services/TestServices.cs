@@ -118,6 +118,24 @@ namespace TeszterLibrary.Services
                 return null;
             }
         }
+        /// <summary>
+        /// A saját teszt másolata új piszkozatként (beállítások, szekciók, kérdések; tesztírók és eredmények nélkül).
+        /// A kérdésbankból azóta törölt kérdések kimaradnak.
+        /// </summary>
+        public async Task<Test?> CopyTestAsync(int id)
+        {
+            try
+            {
+                var t = await _service.PostAs<Test>($"Test/Copy/{id}");
+                ErrorMessage = t is null ? _service.ErrorMessage : string.Empty;
+                return t;
+            }
+            catch (Exception e)
+            {
+                ErrorMessage = e.Message;
+                return null;
+            }
+        }
         public async Task<bool> DeleteTestAsync(int id)
         {
             var response=await _service.Delete($"Test/{id}"); //TODO Sikertelenség esetén teendők
