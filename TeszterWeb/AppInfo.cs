@@ -6,7 +6,7 @@ namespace TeszterWeb
 	/// </summary>
 	public static class AppInfo
 	{
-		public const string Version = "1.1.5";
-		public const string ReleaseDate = "2026.12.06";
+		public const string Version = "1.1.6";
+		public const string ReleaseDate = "2026.12.19";
 	}
 }

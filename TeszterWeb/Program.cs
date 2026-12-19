@@ -86,6 +86,7 @@ builder.Services.AddScoped<ClientSignalsTracker>();   // kliensoldali jelek a gy
 builder.Services.AddScoped<PontServices>();
 builder.Services.AddScoped<GroupsService>();
 builder.Services.AddScoped<TestLoader>();   // a tesztoldalak az URL-beli azonosító alapján töltenek (nem GlobalData-ból)
+builder.Services.AddScoped<TestPublishService>();   // közzététel: a varázsló és a piszkozat-közzététel közös útja
 builder.Services.AddScoped<PageHistoryState>();
 builder.Services.AddScoped<TeszterWeb.Services.ClassResultState>();   // a /ClassResult lap választásai visszalépés után is megmaradnak
 builder.Services.AddScoped<GraphService>();

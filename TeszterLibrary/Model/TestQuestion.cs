@@ -22,6 +22,11 @@ namespace TeszterLibrary.Model
         /// RequiresSolutionImage értékét kapja, a tanár tesztenként átállíthatja.
         /// </summary>
         public bool SolutionImage { get; set; }
+        /// <summary>
+        /// Variánscsoportba tartozó kérdésnél: true = minden tanuló pontosan ezt a változatot (QuestionId) kapja;
+        /// false (alapértelmezett) = tanulónként véletlen változat a csoport jóváhagyott tagjai közül.
+        /// </summary>
+        public bool FixedVariant { get; set; } = false;
 
     }
 }

@@ -4,6 +4,7 @@
 @inject GraphService gService
 @inject TestServices tService
 @inject TestQuestionServices tqService
+@inject IToastService toastService
 <PageHeader Title="Befejezett tesztek" Description="Lezárt tesztek, kitöltési adatok és kiértékelés." />
 
 @if (loading)
@@ -19,7 +20,7 @@ else if (tests is { Count: > 0 })
     <div class="card-grid card-grid--wide">
         @foreach (var item in tests)
         {
-            <ClosedTestCard TestItem="item" Result="TestResult" />
+            <ClosedTestCard TestItem="item" Result="TestResult" Copy="CopyTest" Busy="copying" />
         }
     </div>
 }
@@ -62,5 +63,28 @@ else
         }
         tests = await tService.GetClosedTests(userGuid);
     }
+    bool copying = false;
+
+    /// <summary>
+    /// Lezárt teszt újrahasznosítása: másolat új piszkozatként, majd a varázslóban a dátumok és a tesztírók beállítása
+    /// (befejezéskor a varázsló közzé is teszi).
+    /// </summary>
+    private async Task CopyTest(TestResultToTeacher test)
+    {
+        copying = true;
+        try
+        {
+            var copy = await tService.CopyTestAsync(test.TestId);
+            if (copy is null || copy.Id == 0)
+            {
+                toastService.ShowError($"A másolás nem sikerült. {tService.ErrorMessage}");
+                return;
+            }
+            toastService.ShowSuccess($"Elkészült a másolat: „{copy.Title}”. Állítsd be a dátumokat és a tesztírókat.");
+            navi.NavigateTo($"newtest_w/{copy.Id}");
+        }
+        finally { copying = false; }
+    }
+
     private void TestResult(TestResultToTeacher test) => navi.NavigateTo($"resultTest/{test.TestId}");   // a ResultTest az azonosító alapján tölt
 }

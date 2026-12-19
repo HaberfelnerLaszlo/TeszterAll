@@ -3,9 +3,7 @@
 @using TeszterLibrary.Services;
 @using TeszterLibrary.Components;
 @inject GraphService gService
-@inject TestServices tService
-@inject TestUserServices tuService
-@inject EduUserServices uService
+@inject TestPublishService publisher
 @inject SectionServices seService
 @inject IToastService toastService
 @inject ILogger<PublicTest> _logger
@@ -84,7 +82,7 @@
     }
     </section>
     <div class="publish-actions">
-        <FluentSwitch Value="AssigmentCreated" Label="Teams feladat létrehozása"/>
+        <FluentSwitch @bind-Value="AssigmentCreated" Label="Teams feladat létrehozása" Disabled="@string.IsNullOrEmpty(SelectGroupId)"/>
         <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size20.Send())">Közzététel</FluentButton>
     </div>
 </EditForm>
@@ -186,120 +184,18 @@
     //}
     private async Task Publish(EditContext context)
     {
-        bool active = true;
         message = "Mentést elkezdtem";
         StateHasChanged();
-        Teszt.IsPublished = true;
-        if (DateTime.Compare(Teszt.StartTime, Teszt.EndTime) > 0)
-        {
-            var temp = Teszt.StartTime;
-            Teszt.StartTime = Teszt.EndTime;
-            Teszt.EndTime = temp;
-        }
-        if (Teszt.StartTime > DateTime.Now)
-        {
-            active = false;
-        }
-        foreach (var item in TestMembers)
-        {
-            if (item.Id.ToGuidOrNull() is not Guid memberId)
-            {
-                toastService.ShowWarning($"{item.DisplayName}: érvénytelen azonosító, kimaradt.");
-                continue;
-            }
-            await tuService.AddTestUser(new TestUser() { TestId = Teszt.Id, UserId = memberId, ReplaceNumber = 0, IsActive = active, EndTime = Teszt.EndTime });
-            var HasUser = await uService.UserExits(memberId);
-            if (!HasUser)
-            {
-                await uService.AddUser(new EduUser() { DisplayName = item.DisplayName ?? string.Empty, Id = memberId, Role = item.PrimaryRole!.Value.ToString() ?? "Student" });
-            }
-        }
-        // Teszt.TestQuestions = null;
-        // Teszt.TestUsers = null;
-        Teszt.IsPublished = true;
-        if (sections is not null)
-        {
-            foreach (var s in sections)
-            {
-                s.TestId = Teszt.Id;
-                if (await seService.UpdateSectionAsync(s) is null)
-                {
-                    toastService.ShowWarning($"{s.Name} szekció mentése sikertelen, hiba: {seService.ErrorMessage}");
-                }
-            }
-        }
-        var response = await tService.UpdateTestAsync(Teszt);
-        if (response != null)
+        // A közös közzétételi út (a varázsló is ezt használja): tesztírók (a már felvettek kihagyásával), szekciók,
+        // a teszt IsPublished = true értékkel, kérésre Teams-feladat. Egész csoport: a húzás áthelyez, így a forrás üres.
+        var result = await publisher.PublishAsync(Teszt, TestMembers, sections,
+            AssigmentCreated && !string.IsNullOrEmpty(SelectGroupId) ? (SelectGroupId, Members.Count == 0) : null);
+        foreach (var w in result.Warnings) toastService.ShowWarning(w);
+        if (result.Ok)
         {
             toastService.ShowSuccess("A teszt sikeresen közzétéve.");
-            if (AssigmentCreated)
-            {
-                await CreateAssignment();
-            }
-            await Task.Delay(6000);
+            await Task.Delay(3000);
             await Published.InvokeAsync();
         }
-        else
-        {
-            toastService.ShowWarning("Mentés nem sikerült! Hiba: " + tService.ErrorMessage);
-        }
-    }
-    private async Task CreateAssignment()
-    {
-        var link = "https://haberfelner.eu/start/" + Teszt.Id;
-        bool result = false;
-        if (TestMembers.Count == Members.Count)
-        {
-            var requestBody = new EducationAssignment
-            {
-                DueDateTime = (DateTimeOffset)Teszt.EndTime.ToUniversalTime(),
-                DisplayName = Teszt.Title,
-                Instructions = new EducationItemBody
-                {
-                    ContentType = BodyType.Text,
-                    Content = "A mellékelt tesztet végezd el",
-                },
-                Grading = new EducationAssignmentPointsGradeType
-                {
-                    OdataType = "#microsoft.graph.educationAssignmentPointsGradeType",
-                    MaxPoints = Teszt.Summa,
-                },
-                Status = EducationAssignmentStatus.Draft,
-                AllowStudentsToAddResourcesToSubmission = true,
-                AssignTo = new EducationAssignmentClassRecipient
-                {
-                    OdataType = "#microsoft.graph.educationAssignmentClassRecipient",
-                }
-            };
-            result = await gService.CreateAssignments(requestBody, SelectGroupId,link);
-        }
-        else
-        {
-            var requestBody = new EducationAssignment
-            {
-                DueDateTime = (DateTimeOffset)Teszt.EndTime.ToUniversalTime(),
-                DisplayName = Teszt.Title,
-                Instructions = new EducationItemBody
-                {
-                    ContentType = BodyType.Text,
-                    Content = "A mellékelt tesztet végezd el",
-                },
-                Grading = new EducationAssignmentPointsGradeType
-                {
-                    OdataType = "#microsoft.graph.educationAssignmentPointsGradeType",
-                    MaxPoints = Teszt.Summa,
-                },
-                Status = EducationAssignmentStatus.Draft,
-                AllowStudentsToAddResourcesToSubmission = true,
-                AssignTo = new EducationAssignmentIndividualRecipient
-                {
-                    OdataType = "#microsoft.graph.educationAssignmentIndividualRecipient",
-                    Recipients = TestMembers.Select(u => u.Id).ToList(),
-                }
-            };
-            result = await gService.CreateAssignments(requestBody, SelectGroupId,link);
-        }
-        if (result) toastService.ShowSuccess("A Teams feladat létrejött.");
-        else toastService.ShowWarning("A Teams feladatot nem sikerült létrehozni");
     }
 }

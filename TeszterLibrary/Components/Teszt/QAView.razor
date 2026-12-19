@@ -8,7 +8,11 @@
             <FluentNumberInput style="width:70px" @bind-Value="question.Time" Step="5" Label="Idő:" />
             @if (VariantCount > 1)
             {
-                <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Brand" Content="@($"{VariantCount} variáns")" Title="@($"Tanulónként a {VariantCount} változat egyike kerül ki (a pontszám és az idő az itt megadott)")" />
+                @* Véletlen: tanulónként a jóváhagyott változatok egyike; rögzített: mindenki ezt a változatot kapja. *@
+                <FluentBadge Appearance="BadgeAppearance.Tint" Color="@(question.FixedVariant ? BadgeColor.Warning : BadgeColor.Brand)" Content="@VariantLabel"
+                             Title="@(question.FixedVariant ? "Minden tanuló ezt a változatot kapja" : $"Tanulónként a {VariantCount} változat egyike kerül ki (a pontszám és az idő az itt megadott)")" />
+                <FluentSwitch @bind-Value="question.FixedVariant" Label="Rögzített változat"
+                              Title="Bekapcsolva minden tanuló az itt látható változatot kapja; kikapcsolva tanulónként véletlen változatot." />
             }
             @* Képes megoldás tesztenként: csak a képet kérő kérdésnél, alapból a kérdés beállítása (kikapcsolva automatikus pontozás). *@
             @if (question.Question.RequiresSolutionImage)
@@ -81,8 +85,27 @@
         /// <summary>A feladat variánscsoportjának mérete (1 = nincs változata).</summary>
         [Parameter]
         public int VariantCount { get; set; } = 1;
+        /// <summary>A feladat változatai (főkérdés elöl) a rögzített változat sorszámához; null: csak a darabszám látszik.</summary>
+        [Parameter]
+        public List<Question>? Variants { get; set; }
         [Parameter]
         public EventCallback<TestQuestion> questionChanged { get; set; }
+
+        /// <summary>„N változat – véletlen” vagy „X. változat – rögzített” (a főkérdés: „Főkérdés – rögzített”).</summary>
+        private string VariantLabel
+        {
+            get
+            {
+                if (!question.FixedVariant) return $"{VariantCount} változat – véletlen";
+                var index = Variants?.FindIndex(v => v.Id == question.QuestionId) ?? -1;
+                return index switch
+                {
+                    0 => "Főkérdés – rögzített",
+                    > 0 => $"{index + 1}. változat – rögzített",
+                    _ => "Rögzített változat",
+                };
+            }
+        }
         [Parameter]
         public EventCallback<TestQuestion> Delete { get; set; }
         private List<AnswerView> answers = new List<AnswerView>();

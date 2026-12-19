@@ -49,6 +49,13 @@
                     <FluentButton Appearance="ButtonAppearance.Outline" Disabled="@(busy || current.NeedsImage)" Title="@(current.NeedsImage ? "Képre vár: előbb illeszd be a képet a szerkesztőben" : "A változat jóváhagyása")"
                                   IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Checkmark())" OnClick="ApproveAsync">Jóváhagyás</FluentButton>
                 }
+                @if (OnAddVariant is not null && HasVariants)
+                {
+                    @* Rögzített változat: minden tanuló pontosan ezt kapja (a lista „Teszthez add” gombja véletlen változatot ad). *@
+                    <FluentButton Appearance="ButtonAppearance.Primary" Disabled="@current.IsDraft"
+                                  Title="@(current.IsDraft ? "Piszkozat: előbb hagyd jóvá" : "Minden tanuló ezt a változatot kapja")"
+                                  IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Pin())" OnClick="AddVariantAsync">Teszthez adom ezt a változatot</FluentButton>
+                }
                 @if (OnLeaveGroup is not null && HasVariants)
                 {
                     <FluentButton Appearance="ButtonAppearance.Outline" Disabled="@busy" Title="A változat önálló kérdés lesz"
@@ -124,6 +131,8 @@
     [Parameter] public Func<Question, Task>? OnEdit { get; set; }
     /// <summary>A kiválasztott (piszkozat) változat jóváhagyása; igaz, ha sikerült. Null: nincs gomb.</summary>
     [Parameter] public Func<Question, Task<bool>>? OnApprove { get; set; }
+    /// <summary>A kiválasztott változat tesztbe tétele rögzített változatként (a dialógus bezárul). Null: nincs gomb.</summary>
+    [Parameter] public Func<Question, Task>? OnAddVariant { get; set; }
     /// <summary>A kiválasztott változat kivétele a csoportból; igaz, ha sikerült. Null: nincs gomb.</summary>
     [Parameter] public Func<Question, Task<bool>>? OnLeaveGroup { get; set; }
 
@@ -170,6 +179,13 @@
         var target = current;
         await Dialog.CancelAsync();
         await OnEdit!(target);
+    }
+
+    private async Task AddVariantAsync()
+    {
+        var target = current;
+        await Dialog.CancelAsync();
+        await OnAddVariant!(target);
     }
 
     private async Task ApproveAsync()

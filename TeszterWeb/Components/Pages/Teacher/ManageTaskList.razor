@@ -68,6 +68,7 @@ else
                                 <option value="Equation">Egyenletek</option>
                                 <option value="Template">Saját szöveges feladat</option>
                                 <option value="TimeUnits">Időmértékegységek</option>
+                                <option value="AngleUnits">Szögmértékegységek (fok, szögperc, szögmásodperc)</option>
                                 <option value="Proportion">Arányosság</option>
                                 <option value="Divisibility">Oszthatóság (lnko, lkkt, maradék)</option>
                                 <option value="FractionSkill">Törtek: egyszerűsítés, bővítés, összehasonlítás, rajz, számegyenes</option>
@@ -249,6 +250,34 @@ else
                                     </label>
                                     <label>A nagyobb egység legfeljebb <input type="number" min="1" max="100" @bind="timeUnits.Max" /></label>
                                 </div>
+                                break;
+
+                            case "AngleUnits":
+                                <div class="ops" role="group" aria-label="Szögmértékegységek">
+                                    Egységek:
+                                    @foreach (var (unit, label) in AngleUnitLabels)
+                                    {
+                                        <label class="check"><input type="checkbox" checked="@angleUnits.Units.Contains(unit)" @onchange="e => Toggle(angleUnits.Units, unit, (bool)e.Value!)" /> @label</label>
+                                    }
+                                </div>
+                                <div class="ops" role="group" aria-label="Átváltás iránya">
+                                    Irány:
+                                    <label class="check"><input type="checkbox" checked="@angleUnits.Directions.Contains("down")" @onchange="@(e => Toggle(angleUnits.Directions, "down", (bool)e.Value!))" /> kisebb egységre (3° = ? szögperc)</label>
+                                    <label class="check"><input type="checkbox" checked="@angleUnits.Directions.Contains("up")" @onchange="@(e => Toggle(angleUnits.Directions, "up", (bool)e.Value!))" /> nagyobb egységre (180′ = ? fok)</label>
+                                    <label class="check"><input type="checkbox" checked="@angleUnits.Directions.Contains("decimal")" @onchange="@(e => Toggle(angleUnits.Directions, "decimal", (bool)e.Value!))" /> tizedes törtből kisebbre (2,5° = ? szögperc)</label>
+                                    <label class="check"><input type="checkbox" checked="@angleUnits.Directions.Contains("todecimal")" @onchange="@(e => Toggle(angleUnits.Directions, "todecimal", (bool)e.Value!))" /> tizedes törtre (150′ = ? fok → 2,5)</label>
+                                </div>
+                                <div class="grid">
+                                    <label>
+                                        Mennyiség részei
+                                        <select @bind="angleUnits.Parts">
+                                            <option value="1">egy (3°)</option>
+                                            <option value="2">kettő (2° 15′)</option>
+                                        </select>
+                                    </label>
+                                    <label>A nagyobb egység legfeljebb <input type="number" min="1" max="360" @bind="angleUnits.Max" /></label>
+                                </div>
+                                <p class="hint">A két részből álló mennyiség csak a kisebb egységre váltásnál számít; a tizedes irányoknál a mennyiség tizedre kerek.</p>
                                 break;
 
                             case "Proportion":
@@ -464,6 +493,13 @@ else
         public int Parts { get; set; } = 1;
         public int Max { get; set; } = 10;
     }
+    private sealed class AngleUnitsForm
+    {
+        public List<string> Units { get; set; } = ["fok", "perc"];
+        public List<string> Directions { get; set; } = ["down"];
+        public int Parts { get; set; } = 1;
+        public int Max { get; set; } = 10;
+    }
     private sealed class ProportionForm
     {
         public List<string> Kinds { get; set; } = ["direct"];
@@ -519,6 +555,7 @@ else
     private static readonly (int Place, string Label)[] RoundingPlaces = [(1, "tízesre"), (2, "százasra"), (3, "ezresre"), (4, "tízezresre"), (-1, "tizedre"), (-2, "századra")];
     private static readonly (string Mode, string Label)[] PercentModes = [("value", "százalékérték"), ("base", "alap"), ("percent", "százalékláb")];
     private static readonly (string Unit, string Label)[] TimeUnitLabels = [("nap", "nap"), ("ora", "óra"), ("perc", "perc"), ("mp", "másodperc")];
+    private static readonly (string Unit, string Label)[] AngleUnitLabels = [("fok", "fok (°)"), ("perc", "szögperc (′)"), ("mp", "szögmásodperc (″)")];
     private static readonly (string Form, string Label)[] EquationForms = [("ax+b=c", "ax + b = c"), ("ax-b=c", "ax − b = c"), ("a(x+b)=c", "a(x + b) = c"), ("ax+b=cx+d", "ax + b = cx + d")];
 
     private List<TopicEditView>? topics;
@@ -533,6 +570,7 @@ else
     private TemplateForm template = new();
     private List<VariableRow> templateVars = new();
     private TimeUnitsForm timeUnits = new();
+    private AngleUnitsForm angleUnits = new();
     private ProportionForm proportion = new();
     private DivisibilityForm divisibility = new();
     private FractionSkillForm fractionSkill = new();
@@ -638,6 +676,7 @@ else
                 case "Percent": percent = JsonSerializer.Deserialize<PercentForm>(edit.GeneratorParams, Json) ?? new(); break;
                 case "Equation": equation = JsonSerializer.Deserialize<EquationForm>(edit.GeneratorParams, Json) ?? new(); break;
                 case "TimeUnits": timeUnits = JsonSerializer.Deserialize<TimeUnitsForm>(edit.GeneratorParams, Json) ?? new(); break;
+                case "AngleUnits": angleUnits = JsonSerializer.Deserialize<AngleUnitsForm>(edit.GeneratorParams, Json) ?? new(); break;
                 case "Proportion": proportion = JsonSerializer.Deserialize<ProportionForm>(edit.GeneratorParams, Json) ?? new(); break;
                 case "Divisibility": divisibility = JsonSerializer.Deserialize<DivisibilityForm>(edit.GeneratorParams, Json) ?? new(); break;
                 case "FractionSkill": fractionSkill = JsonSerializer.Deserialize<FractionSkillForm>(edit.GeneratorParams, Json) ?? new(); break;
@@ -685,6 +724,7 @@ else
         "Percent" => JsonSerializer.Serialize(percent, Json),
         "Equation" => JsonSerializer.Serialize(equation, Json),
         "TimeUnits" => JsonSerializer.Serialize(timeUnits, Json),
+        "AngleUnits" => JsonSerializer.Serialize(angleUnits, Json),
         "Proportion" => JsonSerializer.Serialize(proportion, Json),
         "Divisibility" => JsonSerializer.Serialize(divisibility, Json),
         "FractionSkill" => JsonSerializer.Serialize(fractionSkill, Json),

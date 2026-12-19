@@ -22,6 +22,12 @@
         </Details>
         <Actions>
             <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Ic20.ChartMultiple())" OnClick="@(() => Result.InvokeAsync(TestItem))">Eredmények</FluentButton>
+            @if (Copy.HasDelegate)
+            {
+                <FluentButton Appearance="ButtonAppearance.Default" IconStart="@(new Ic20.Copy())" Disabled="@Busy"
+                              Title="Új piszkozat ugyanazokkal a kérdésekkel és beállításokkal, tesztírók nélkül"
+                              OnClick="@(() => Copy.InvokeAsync(TestItem))">Másolat új tesztként</FluentButton>
+            }
         </Actions>
     </TestCardShell>
 }
@@ -31,4 +37,10 @@
     public TestResultToTeacher? TestItem { get; set; }
     [Parameter]
     public EventCallback<TestResultToTeacher> Result { get; set; }
+    /// <summary>Másolat új piszkozatként (a lezárt teszt újrahasznosítása). Nincs megadva: nincs gomb.</summary>
+    [Parameter]
+    public EventCallback<TestResultToTeacher> Copy { get; set; }
+    /// <summary>Folyamatban lévő másolás alatt a gomb tiltva.</summary>
+    [Parameter]
+    public bool Busy { get; set; }
 }
